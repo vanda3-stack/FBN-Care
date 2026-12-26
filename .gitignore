@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.env*
+*.xlsx
+*.csv
+*.sql
+!sql/setup.sql
