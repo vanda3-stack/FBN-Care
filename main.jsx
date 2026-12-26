@@ -313,7 +313,7 @@ function ClassOverview({ staff, device, load, loading, view }) {
         <p>
           {staff.some((a) => a.duty === "Admin")
             ? "Đăng nhập quản trị thành công. Gửi mã trình duyệt bên dưới trong cuộc trò chuyện thiết lập FBN Care để xác nhận máy quản trị lần đầu."
-            : "Thầy cô đã đăng nhập. Gửi mã bên dưới cho quản trị viên qua kênh nội bộ để mở danh sách toàn trường và hồ sơ phụ trách."}
+            : "Thầy cô đã đăng nhập. Gửi mã bên dưới cho quản trị viên qua kênh nội bộ để xem hồ sơ học sinh toàn trường."}
         </p>
         <div className="line">
           <strong style={{ fontSize: 21, letterSpacing: 2, userSelect: "all" }}>
@@ -382,15 +382,10 @@ function Dashboard({ demo, exit }) {
         save({ staff, students: [], logs: [], device });
         return;
       }
-      const [details, logs, directory] = await Promise.all([
+      const [students, logs] = await Promise.all([
         read("students"),
         read("log"),
-        read("directory"),
       ]);
-      const known = new Map(details.map((d) => [d.id, d]));
-      const students = directory.map(
-        (d) => known.get(d.id) ?? { ...d, limited: true },
-      );
       save({ staff, students, logs });
     } catch (e) {
       save(null);
@@ -424,7 +419,6 @@ function Dashboard({ demo, exit }) {
     .map((s) => summarize(s, logs, days))
     .sort(
       (a, b) =>
-        Number(!!a.limited) - Number(!!b.limited) ||
         (a.due || "z").localeCompare(b.due || "z") ||
         a.room.localeCompare(b.room, "vi", { numeric: true }),
     );
@@ -556,7 +550,7 @@ function Dashboard({ demo, exit }) {
                 ))}
               </select>
             )}
-            {view !== 3 && (student || manager) && (
+            {view !== 3 && (student ? roles.length > 0 : manager) && (
               <button
                 className="primary"
                 onClick={() => M(student ? "log" : "new")}
@@ -577,6 +571,7 @@ function Dashboard({ demo, exit }) {
         ) : student ? (
           <Profile
             {...{ student, days, tab, B, manager, demo }}
+            readOnly={!roles.length}
             back={() => open(null)}
           />
         ) : (
@@ -597,8 +592,8 @@ function Dashboard({ demo, exit }) {
                   ))}
                 </div>
                 <p className="hint">
-                  Danh sách toàn trường. Ưu tiên, tiến bộ trong {days} ngày và
-                  lịch rà soát chỉ tính trên hồ sơ được phân công.
+                  Chọn tên học sinh để mở hồ sơ và xem dữ liệu từ bảng nguồn. Kỳ{" "}
+                  {days} ngày áp dụng cho đánh giá tiến bộ.
                 </p>
                 <div className="levels">
                   {levels.map((lv, i) => {
@@ -694,15 +689,7 @@ function Dashboard({ demo, exit }) {
                 <span>Cập nhật</span>
               </div>
               {shown.slice(0, view === 0 ? 6 : undefined).map((s) => (
-                <button
-                  className="row"
-                  key={s.id}
-                  disabled={!!s.limited}
-                  style={
-                    s.limited ? { opacity: 1, cursor: "default" } : undefined
-                  }
-                  onClick={() => visit(s)}
-                >
+                <button className="row" key={s.id} onClick={() => visit(s)}>
                   <div className="person">
                     <i>{s.room}</i>
                     <div>
@@ -710,51 +697,33 @@ function Dashboard({ demo, exit }) {
                       <small>{s.teacher || type(s)}</small>
                     </div>
                   </div>
-                  {s.limited ? (
-                    <span
-                      style={{
-                        gridColumn: "2/-1",
-                        color: "var(--muted)",
-                        fontSize: 12,
-                      }}
-                    >
-                      Chỉ xem danh sách
-                    </span>
-                  ) : (
-                    <>
-                      <span className={s.priority === "Cao" ? "red" : ""}>
-                        {s.priority
-                          ? "Ưu tiên " + s.priority
-                          : "Chưa phân loại"}
-                      </span>
-                      <span
-                        className={
-                          "tag t" + progress.indexOf(s.rating?.progress)
-                        }
-                      >
-                        {s.rating?.progress || "Chưa đánh giá"}
-                      </span>
-                      <span className={s.over ? "red" : ""}>
-                        {s.due ? fmt(s.due) : "Chưa hẹn"}
-                      </span>
-                      <span>{s.logs[0]?.day ? fmt(s.logs[0].day) : "—"}</span>
-                      <ChevronRight />
-                    </>
-                  )}
+                  <span className={s.priority === "Cao" ? "red" : ""}>
+                    {s.priority ? "Ưu tiên " + s.priority : "Chưa phân loại"}
+                  </span>
+                  <span
+                    className={"tag t" + progress.indexOf(s.rating?.progress)}
+                  >
+                    {s.rating?.progress || "Chưa đánh giá"}
+                  </span>
+                  <span className={s.over ? "red" : ""}>
+                    {s.due ? fmt(s.due) : "Chưa hẹn"}
+                  </span>
+                  <span>{s.logs[0]?.day ? fmt(s.logs[0].day) : "—"}</span>
+                  <ChevronRight />
                 </button>
               ))}
               {!shown.length && <p>Không có hồ sơ phù hợp.</p>}
             </section>
           </>
         )}
-        {modal && (
+        {modal && roles.length > 0 && (
           <Entry {...{ student, roles, demo, insert }} close={() => M("")} />
         )}
       </main>
     </div>
   );
 }
-function Profile({ student: s, days, tab, B, manager, demo, back }) {
+function Profile({ student: s, days, tab, B, manager, demo, back, readOnly }) {
   const [msg, set] = state("");
   const tabs = [
     "Tất cả",
@@ -763,10 +732,16 @@ function Profile({ student: s, days, tab, B, manager, demo, back }) {
     "CTHĐ",
     "Khối trưởng",
     "Đánh giá",
-    ...(manager ? ["Trao đổi PH", "Biện pháp", "Hồ sơ gốc"] : []),
+    ...(manager || s.logs.some((e) => e.kind === "Trao đổi PH")
+      ? ["Trao đổi PH"]
+      : []),
+    ...(manager ? ["Biện pháp"] : []),
+    ...(s.source_key || s.logs.some((e) => e.source_key) ? ["Bảng nguồn"] : []),
   ];
-  const logs = s.logs.filter(
-    (e) => tab === "Tất cả" || e.kind === tab || e.duty === tab,
+  const logs = s.logs.filter((e) =>
+    tab === "Bảng nguồn"
+      ? !!e.source_key
+      : tab === "Tất cả" || e.kind === tab || e.duty === tab,
   );
   async function download(e) {
     if (demo) return;
@@ -785,7 +760,14 @@ function Profile({ student: s, days, tab, B, manager, demo, back }) {
       <button onClick={back}>
         <ArrowLeft /> Quay lại
       </button>
+      {readOnly && (
+        <p className="notice" style={{ marginTop: 16 }}>
+          Chỉ xem · Thầy cô có thể đọc dữ liệu của học sinh này. Ghi nhận mới do
+          giáo viên phụ trách thực hiện.
+        </p>
+      )}
       <section className="panel info">
+        {s.source_key && <small>Bảng nguồn · {s.source_key}</small>}
         <h3>
           {s.room} · {type(s)} {s.term && " · " + s.term}
         </h3>
@@ -840,7 +822,13 @@ function Profile({ student: s, days, tab, B, manager, demo, back }) {
           ))}
         </div>
         {msg && <p role="alert">{msg}</p>}
-        {!logs.length && <p>Chưa có ghi nhận.</p>}
+        {!logs.length && (
+          <p>
+            {tab === "Bảng nguồn"
+              ? "Thông tin học tập và rèn luyện nằm ở đầu hồ sơ. Bảng nguồn không có ghi chú bổ sung."
+              : "Chưa có ghi nhận."}
+          </p>
+        )}
         {logs.map((e) => (
           <article key={e.id}>
             <small>

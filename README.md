@@ -43,3 +43,7 @@ Tiếp theo chạy sql/directory.sql rồi sql/accounts.sql khi cài mới. Giá
 Mọi tài khoản nhân viên có phân công hoạt động trên trình duyệt đã duyệt xem được tên và lớp toàn trường. Nội dung hồ sơ, tệp và quyền ghi vẫn theo phân công. Quản trị viên xác minh mã 12 ký tự cùng giáo viên qua kênh riêng, rồi mở Tài khoản → Chờ duyệt để duyệt đúng trình duyệt. Trình duyệt quản trị cần được chủ dự án xác minh độc lập. Không tự duyệt dựa trên mật khẩu chung.
 
 Xóa tài khoản thu hồi phiên, xóa phân công và danh tính đăng nhập, giữ bản ghi người dùng đã vô hiệu hóa để bảo toàn lịch sử. Khóa truy cập khi muốn tạm dừng. Sau khi mở khóa cần duyệt lại thiết bị. Các thao tác trong care_ops.manage_accounts dùng cấu trúc Supabase Auth hiện tại, cần kiểm tra lại nếu thay đổi lược đồ Auth.
+
+## Đọc hồ sơ toàn trường
+
+Chạy sql/school_read.sql sau sql/directory.sql. Tất cả tài khoản nhân viên đang hoạt động trên trình duyệt đã duyệt được xem thông tin học sinh, toàn bộ nội dung đã nhập từ bảng nguồn (kể cả trao đổi PH trong bảng), ghi nhận học tập, rèn luyện và đánh giá không kèm tệp. Ghi nhật ký, biện pháp, trao đổi PH mới và tài liệu riêng vẫn theo phân công. Không dùng dữ liệu mẫu để kiểm tra quyền thực tế.

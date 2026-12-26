@@ -8,3 +8,4 @@ dist/
 !sql/device.sql
 !sql/directory.sql
 !sql/accounts.sql
+!sql/school_read.sql
