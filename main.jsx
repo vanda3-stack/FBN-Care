@@ -1,3 +1,4 @@
+import Accounts from "./Accounts.jsx";
 import React, { useState as state, useEffect as effect } from "react";
 import { createRoot } from "react-dom/client";
 import { createClient } from "@supabase/supabase-js";
@@ -164,7 +165,12 @@ function App() {
         new FormData(e.currentTarget),
       );
       const { error } = await db.auth.signInWithPassword({
-        email: email.trim().toLowerCase(),
+        email:
+          email.trim().toLowerCase() === "admin"
+            ? "admin@fbn-care.invalid"
+            : email.includes("@")
+              ? email.trim().toLowerCase()
+              : email.trim().toLowerCase() + "@fe.edu.vn",
         password,
       });
       if (error) err("Không đăng nhập được. Kiểm tra tài khoản và kết nối.");
@@ -209,13 +215,15 @@ function App() {
         <h2>Đăng nhập</h2>
         <p>Dùng tài khoản được nhà trường phân quyền.</p>
         <label>
-          Email
+          Tên đăng nhập hoặc email
           <input
             required
             name="email"
-            type="email"
+            type="text"
             autoComplete="username"
-            placeholder="Email công tác"
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder="Tên trước @fe.edu.vn hoặc email đầy đủ"
           />
         </label>
         <label>
@@ -249,101 +257,81 @@ function Select({ items, first, ...props }) {
     </select>
   );
 }
-function WelcomeTeacher({ assignments, exit }) {
-  const [busy, wait] = state(false),
-    [msg, notify] = state(""),
-    [done, finish] = state(false);
-  async function change(e) {
-    e.preventDefault();
-    const form = e.currentTarget;
-    const { password, confirmation, current_password } = Object.fromEntries(
-      new FormData(form),
-    );
-    if (password !== confirmation)
-      return notify("Hai lần nhập mật khẩu mới chưa khớp.");
-    if (password === current_password || password.trim().length < 12)
-      return notify("Hãy chọn mật khẩu khác, tối thiểu 12 ký tự.");
-    wait(true);
-    notify("");
+// One independent browser secret per staff account. Only the short public
+// registration reference is shown to staff. The server checks session binding.
+function browserKey(uid) {
+  const name = "fbn.browser." + uid;
+  let token;
+  try {
+    token = localStorage.getItem(name);
+  } catch {}
+  if (!/^[0-9a-f]{64}$/.test(token || "")) {
+    token = Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) =>
+      byte.toString(16).padStart(2, "0"),
+    ).join("");
     try {
-      const { error } = await db.auth.updateUser({
-        password,
-        current_password,
-      });
-      if (error) {
-        notify(
-          "Chưa đổi được mật khẩu. Kiểm tra mật khẩu hiện tại hoặc đăng nhập lại.",
-        );
-        return;
-      }
-      form.reset();
-      finish(true);
-    } catch {
-      notify("Không kết nối được. Vui lòng thử lại.");
-    } finally {
-      wait(false);
-    }
+      localStorage.setItem(name, token);
+    } catch {}
   }
+  return token;
+}
+function ClassOverview({ staff, device, load, loading, view }) {
   return (
-    <div className="panel center" style={{ margin: "5vh auto" }}>
-      <Brand />
-      <h2 style={{ marginTop: 24 }}>Xin chào, {assignments[0].staff_name}</h2>
-      <p>{assignments.map((a) => a.duty + " · " + a.scope).join("  /  ")}</p>
-      <div className="notice">
-        <b>{done ? "Đã đổi mật khẩu. " : ""}Chờ xác nhận quyền xem hồ sơ</b>
-        <br />
-        Hãy đặt mật khẩu riêng, sau đó báo quản trị viên xác nhận lớp qua kênh
-        nội bộ. Nếu đã đổi mật khẩu, chỉ cần chờ xác nhận rồi đăng nhập lại.
-        Không gửi mật khẩu cho bất kỳ ai.
-      </div>
-      {!done && (
-        <form onSubmit={change}>
-          <label>
-            Mật khẩu hiện tại
-            <input
-              required
-              type="password"
-              name="current_password"
-              autoComplete="current-password"
-            />
-          </label>
-          <label>
-            Mật khẩu mới (ít nhất 12 ký tự)
-            <input
-              required
-              type="password"
-              minLength={12}
-              name="password"
-              autoComplete="new-password"
-            />
-          </label>
-          <label>
-            Nhập lại mật khẩu mới
-            <input
-              required
-              type="password"
-              minLength={12}
-              name="confirmation"
-              autoComplete="new-password"
-            />
-          </label>
-          {msg && <p role="alert">{msg}</p>}
-          <button className="primary" disabled={busy}>
-            {busy ? "Đang lưu…" : "Đổi mật khẩu"}
+    <>
+      <section className="panel" style={{ marginTop: 0 }}>
+        <h3>
+          <School /> Lớp phụ trách · {staff.length}
+        </h3>
+        <p>{staff[0].staff_name}</p>
+        <div className="levels">
+          {staff.map((a) => (
+            <article
+              className="notice"
+              key={a.id}
+              style={{
+                padding: 20,
+                margin: 0,
+                color: "var(--sage)",
+                background: "#e5f4ed",
+              }}
+            >
+              <h2>{a.scope}</h2>
+              {a.duty}
+            </article>
+          ))}
+        </div>
+      </section>
+      <section className="panel">
+        <h3>
+          <ShieldCheck />{" "}
+          {view === 2
+            ? "Lịch rà soát"
+            : view === 1
+              ? "Hồ sơ học sinh"
+              : "Quyền xem hồ sơ"}
+        </h3>
+        <p>
+          {staff.some((a) => a.duty === "Admin")
+            ? "Đăng nhập quản trị thành công. Gửi mã trình duyệt bên dưới trong cuộc trò chuyện thiết lập FBN Care để xác nhận máy quản trị lần đầu."
+            : "Thầy cô đã đăng nhập. Gửi mã bên dưới cho quản trị viên qua kênh nội bộ để mở danh sách toàn trường và hồ sơ phụ trách."}
+        </p>
+        <div className="line">
+          <strong style={{ fontSize: 21, letterSpacing: 2, userSelect: "all" }}>
+            {device.device_code}
+          </strong>
+          <button className="primary" disabled={loading} onClick={load}>
+            <RefreshCw />
+            Kiểm tra quyền
           </button>
-        </form>
-      )}
-      <button
-        style={{ marginTop: 12, width: "100%" }}
-        onClick={exit}
-        disabled={busy}
-      >
-        Đăng xuất
-      </button>
-    </div>
+        </div>
+        <p className="hint">
+          Mỗi trình duyệt cá nhân chỉ cần xác nhận một lần. Không đăng ký trên
+          máy dùng chung.
+        </p>
+      </section>
+    </>
   );
 }
-
 function Dashboard({ demo, exit }) {
   const [data, save] = state(
       demo ? { students: samples, logs: examples, staff: demoStaff } : null,
@@ -382,21 +370,36 @@ function Dashboard({ demo, exit }) {
       const assignments = await read("staff");
       if (!assignments.length) throw Error("no-access");
       const staff = assignments.filter((a) => a.active);
-      if (!staff.length) {
-        save({ pending: assignments });
+      if (!staff.length) throw Error("no-access");
+      const { data: device, error: deviceError } = await db
+        .rpc("care_check_browser")
+        .setHeader("x-care-browser", browserKey(staff[0].user_id))
+        .single();
+      if (deviceError || !device) throw Error("device");
+      if (!device.verified) {
+        open(null);
+        M("");
+        save({ staff, students: [], logs: [], device });
         return;
       }
-      const [students, logs] = await Promise.all([
+      const [details, logs, directory] = await Promise.all([
         read("students"),
         read("log"),
+        read("directory"),
       ]);
+      const known = new Map(details.map((d) => [d.id, d]));
+      const students = directory.map(
+        (d) => known.get(d.id) ?? { ...d, limited: true },
+      );
       save({ staff, students, logs });
     } catch (e) {
       save(null);
       err(
         e.message === "no-access"
           ? "Tài khoản chưa được phân công lớp hoặc khối."
-          : "Chưa tải được hồ sơ. Kiểm tra mạng và các bảng care_staff, care_students, care_log trên Supabase.",
+          : e.message === "device"
+            ? "Chưa thể kiểm tra trình duyệt. Vui lòng tải lại."
+            : "Chưa tải được hồ sơ. Kiểm tra mạng và các bảng care_staff, care_students, care_log trên Supabase.",
       );
     } finally {
       wait(false);
@@ -416,13 +419,12 @@ function Dashboard({ demo, exit }) {
         <button onClick={exit}>Đăng xuất</button>
       </div>
     );
-  if (data.pending)
-    return <WelcomeTeacher assignments={data.pending} exit={exit} />;
   const { staff, students, logs } = data;
   const list = students
     .map((s) => summarize(s, logs, days))
     .sort(
       (a, b) =>
+        Number(!!a.limited) - Number(!!b.limited) ||
         (a.due || "z").localeCompare(b.due || "z") ||
         a.room.localeCompare(b.room, "vi", { numeric: true }),
     );
@@ -458,13 +460,16 @@ function Dashboard({ demo, exit }) {
     B("Tất cả");
     window.scrollTo(0, 0);
   }
+  const isAdmin =
+    !demo && !data.device && staff.some((a) => a.duty === "Admin");
   const nav = [
     ["Tổng quan", LayoutDashboard],
     ["Học sinh", Users],
     ["Lịch rà soát", CalendarDays],
+    ...(isAdmin ? [["Tài khoản", ShieldCheck]] : []),
   ];
   const roles = staff.filter((a) => !student || allowed(a, student));
-  const manager = roles.some((a) => a.duty !== "GVBM");
+  const manager = !data.device && roles.some((a) => a.duty !== "GVBM");
   async function insert(row) {
     const add = modal === "new",
       table = add ? "students" : "log";
@@ -530,7 +535,7 @@ function Dashboard({ demo, exit }) {
               FBN CARE &nbsp; / &nbsp;{" "}
               {student ? "HỒ SƠ HỌC SINH" : fmt(date())}
             </div>
-            <h1>{student ? student.name : nav[view][0]}</h1>
+            <h1>{student ? student.name : nav[view]?.[0] || "Tổng quan"}</h1>
           </div>
           <div className="actions">
             {!demo && (
@@ -538,18 +543,20 @@ function Dashboard({ demo, exit }) {
                 <RefreshCw />
               </button>
             )}
-            <select
-              aria-label="Kỳ đánh giá"
-              value={days}
-              onChange={(e) => D(+e.target.value)}
-            >
-              {[7, 14, 30].map((n) => (
-                <option key={n} value={n}>
-                  {n} ngày qua
-                </option>
-              ))}
-            </select>
-            {(student || manager) && (
+            {!data.device && view !== 3 && (
+              <select
+                aria-label="Kỳ đánh giá"
+                value={days}
+                onChange={(e) => D(+e.target.value)}
+              >
+                {[7, 14, 30].map((n) => (
+                  <option key={n} value={n}>
+                    {n} ngày qua
+                  </option>
+                ))}
+              </select>
+            )}
+            {view !== 3 && (student || manager) && (
               <button
                 className="primary"
                 onClick={() => M(student ? "log" : "new")}
@@ -560,7 +567,14 @@ function Dashboard({ demo, exit }) {
             )}
           </div>
         </header>
-        {student ? (
+        {isAdmin && view === 3 ? (
+          <Accounts db={db} />
+        ) : data.device ? (
+          <ClassOverview
+            {...{ staff, load, loading, view }}
+            device={data.device}
+          />
+        ) : student ? (
           <Profile
             {...{ student, days, tab, B, manager, demo }}
             back={() => open(null)}
@@ -583,8 +597,8 @@ function Dashboard({ demo, exit }) {
                   ))}
                 </div>
                 <p className="hint">
-                  Tiến bộ theo đánh giá gần nhất trong {days} ngày. Ưu tiên do
-                  người phụ trách chọn.
+                  Danh sách toàn trường. Ưu tiên, tiến bộ trong {days} ngày và
+                  lịch rà soát chỉ tính trên hồ sơ được phân công.
                 </p>
                 <div className="levels">
                   {levels.map((lv, i) => {
@@ -680,7 +694,15 @@ function Dashboard({ demo, exit }) {
                 <span>Cập nhật</span>
               </div>
               {shown.slice(0, view === 0 ? 6 : undefined).map((s) => (
-                <button className="row" key={s.id} onClick={() => visit(s)}>
+                <button
+                  className="row"
+                  key={s.id}
+                  disabled={!!s.limited}
+                  style={
+                    s.limited ? { opacity: 1, cursor: "default" } : undefined
+                  }
+                  onClick={() => visit(s)}
+                >
                   <div className="person">
                     <i>{s.room}</i>
                     <div>
@@ -688,19 +710,37 @@ function Dashboard({ demo, exit }) {
                       <small>{s.teacher || type(s)}</small>
                     </div>
                   </div>
-                  <span className={s.priority === "Cao" ? "red" : ""}>
-                    {s.priority ? "Ưu tiên " + s.priority : "Chưa phân loại"}
-                  </span>
-                  <span
-                    className={"tag t" + progress.indexOf(s.rating?.progress)}
-                  >
-                    {s.rating?.progress || "Chưa đánh giá"}
-                  </span>
-                  <span className={s.over ? "red" : ""}>
-                    {s.due ? fmt(s.due) : "Chưa hẹn"}
-                  </span>
-                  <span>{s.logs[0]?.day ? fmt(s.logs[0].day) : "—"}</span>
-                  <ChevronRight />
+                  {s.limited ? (
+                    <span
+                      style={{
+                        gridColumn: "2/-1",
+                        color: "var(--muted)",
+                        fontSize: 12,
+                      }}
+                    >
+                      Chỉ xem danh sách
+                    </span>
+                  ) : (
+                    <>
+                      <span className={s.priority === "Cao" ? "red" : ""}>
+                        {s.priority
+                          ? "Ưu tiên " + s.priority
+                          : "Chưa phân loại"}
+                      </span>
+                      <span
+                        className={
+                          "tag t" + progress.indexOf(s.rating?.progress)
+                        }
+                      >
+                        {s.rating?.progress || "Chưa đánh giá"}
+                      </span>
+                      <span className={s.over ? "red" : ""}>
+                        {s.due ? fmt(s.due) : "Chưa hẹn"}
+                      </span>
+                      <span>{s.logs[0]?.day ? fmt(s.logs[0].day) : "—"}</span>
+                      <ChevronRight />
+                    </>
+                  )}
                 </button>
               ))}
               {!shown.length && <p>Không có hồ sơ phù hợp.</p>}

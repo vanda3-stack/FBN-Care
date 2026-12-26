@@ -601,3 +601,21 @@ dialog::backdrop {
     gap: 5px;
   }
 }
+nav {
+  flex-wrap: wrap;
+}
+.accounts .filters input {
+  min-width: min(210px, 100%);
+}
+@media (max-width: 660px) {
+  nav {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+  }
+  nav button {
+    justify-content: flex-start;
+  }
+  .row:disabled span {
+    grid-column: 1/-1 !important;
+  }
+}

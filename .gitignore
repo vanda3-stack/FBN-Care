@@ -5,3 +5,6 @@ dist/
 *.csv
 *.sql
 !sql/setup.sql
+!sql/device.sql
+!sql/directory.sql
+!sql/accounts.sql

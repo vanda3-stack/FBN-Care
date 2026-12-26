@@ -28,6 +28,18 @@ Người kiêm nhiệm có nhiều dòng cùng UID. Quyền đọc là hợp cá
 - Đánh giá ghi nhận định của người phụ trách. So sánh đánh giá cuối của hai kỳ liền nhau tính theo giờ Việt Nam, kỳ hiện tại gồm hôm nay. Không suy đoán từ nhận xét. Đánh giá mới không đặt hẹn sẽ kết thúc lịch cũ. Mức ưu tiên và tên GVCN trên danh sách dựa vào ghi nhận gần nhất tương ứng.
 - Bản nhập ban đầu là ảnh chụp dữ liệu theo thời điểm, không đồng bộ Sheets. Không gán ngày giả cho nhận xét gốc. Khi tải lại trang phải đăng nhập lại.
 
-## Xác nhận phân công
+## Đăng nhập và duyệt trình duyệt
 
-Các dòng care_staff mới mặc định active=false. Giáo viên đăng nhập, đặt mật khẩu riêng rồi xác nhận danh tính và lớp với quản trị viên qua kênh độc lập. Chỉ sau khi xác minh, quản trị viên bật active cho từng dòng đúng lớp trong Table Editor. Đăng nhập lại bằng mật khẩu riêng để có phiên mới. Không dùng mật khẩu chung lâu dài. Với dự án mới hãy tạo mật khẩu riêng ngay từ đầu. Dự án đã triển khai có kiểm tra bổ sung để chặn kích hoạt khi còn dùng mật khẩu khởi tạo.
+Chạy sql/device.sql sau sql/setup.sql cho dự án mới. Bật active đúng từng lớp trong care_staff. Tài khoản có phân công vào thẳng Tổng quan. Đăng ký chỉ trên trình duyệt cá nhân. Giao diện hiển thị 12 ký tự đầu của id trong care_devices, bỏ dấu gạch ngang. Không sử dụng mã này làm mật khẩu.
+
+Xác minh trực tiếp với giáo viên qua kênh nội bộ đã biết. Đối chiếu user_id với UID trong Authentication và mã hiển thị với id của đúng một dòng care_devices. Chỉ bật approved cho dòng đó. Giáo viên bấm Kiểm tra quyền. Không duyệt theo tên hoặc chỉ theo yêu cầu trên website. Khi đổi máy, xóa bộ nhớ trình duyệt hoặc dùng cửa sổ riêng tư, cần duyệt lại. Tắt approved để thu hồi quyền của máy. Tắt active để thu hồi từng lớp.
+
+Quyền truy cập được kiểm tra ở cơ sở dữ liệu theo lớp, tài khoản và phiên đã gắn với trình duyệt được duyệt. Đăng nhập lại trên cùng trình duyệt thay thế phiên cũ. Mật khẩu dùng chung vẫn có rủi ro mạo danh và thay đổi thông tin tài khoản. Nên dùng mật khẩu riêng.
+
+## Danh sách và quản trị
+
+Tiếp theo chạy sql/directory.sql rồi sql/accounts.sql khi cài mới. Giáo viên đăng nhập bằng email hoặc phần trước @fe.edu.vn. Tài khoản quản trị dùng tên admin và danh tính riêng do người quản lý Supabase thiết lập. Không tạo quản trị viên từ nút Thêm tài khoản.
+
+Mọi tài khoản nhân viên có phân công hoạt động trên trình duyệt đã duyệt xem được tên và lớp toàn trường. Nội dung hồ sơ, tệp và quyền ghi vẫn theo phân công. Quản trị viên xác minh mã 12 ký tự cùng giáo viên qua kênh riêng, rồi mở Tài khoản → Chờ duyệt để duyệt đúng trình duyệt. Trình duyệt quản trị cần được chủ dự án xác minh độc lập. Không tự duyệt dựa trên mật khẩu chung.
+
+Xóa tài khoản thu hồi phiên, xóa phân công và danh tính đăng nhập, giữ bản ghi người dùng đã vô hiệu hóa để bảo toàn lịch sử. Khóa truy cập khi muốn tạm dừng. Sau khi mở khóa cần duyệt lại thiết bị. Các thao tác trong care_ops.manage_accounts dùng cấu trúc Supabase Auth hiện tại, cần kiểm tra lại nếu thay đổi lược đồ Auth.
