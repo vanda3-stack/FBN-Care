@@ -28,11 +28,66 @@ import {
 import "./style.css";
 const url = import.meta.env.VITE_SUPABASE_URL?.trim(),
   key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
+// Keep credentials in memory until the server confirms the personal browser.
+// Supabase refreshes the saved session. Passwords and records are never cached here.
+const authKey = "fbn.care.session";
+let remember = true;
+const temporary = new Map();
+const storage = {
+  getItem(k) {
+    if (temporary.has(k)) return temporary.get(k);
+    try {
+      return localStorage.getItem(k);
+    } catch {
+      return null;
+    }
+  },
+  setItem(k, v) {
+    try {
+      const old = localStorage.getItem(k);
+      if (
+        k === authKey &&
+        old &&
+        JSON.parse(old).user.id === JSON.parse(v).user.id
+      ) {
+        localStorage.setItem(k, v);
+        temporary.delete(k);
+        return;
+      }
+    } catch {}
+    temporary.set(k, v);
+  },
+  removeItem(k) {
+    temporary.delete(k);
+    try {
+      localStorage.removeItem(k);
+    } catch {}
+  },
+};
+function syncPersonalSession(staff, verified) {
+  try {
+    const session = storage.getItem(authKey);
+    if (!session || JSON.parse(session).user.id !== staff[0].user_id) return;
+    if (verified && remember && !staff.some((a) => a.duty === "Admin")) {
+      localStorage.setItem(authKey, session);
+      temporary.delete(authKey);
+    } else {
+      temporary.set(authKey, session);
+      localStorage.removeItem(authKey);
+    }
+  } catch {} // Storage may be unavailable on a restricted device.
+}
 const db =
   /^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(url || "") &&
   key?.startsWith("sb_publishable_")
     ? createClient(url, key, {
-        auth: { persistSession: false, detectSessionInUrl: false },
+        auth: {
+          persistSession: true,
+          storage,
+          storageKey: authKey,
+          autoRefreshToken: true,
+          detectSessionInUrl: false,
+        },
       })
     : null;
 const date = (offset = 0) =>
@@ -146,13 +201,18 @@ function Brand() {
   );
 }
 function App() {
-  const [user, set] = state(null),
+  const [user, set] = state(db ? undefined : null),
     [error, err] = state(""),
     [busy, wait] = state(false);
   effect(() => {
     const sub = db?.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_OUT") set(null);
-      else if (session) set(session.user.id);
+      if (event === "SIGNED_OUT" || (event === "INITIAL_SESSION" && !session))
+        set(null);
+      else if (session) {
+        const saved = storage.getItem(authKey);
+        if (saved && JSON.parse(saved).user.id === session.user.id)
+          set(session.user.id);
+      }
     });
     return () => sub?.data.subscription.unsubscribe();
   }, []);
@@ -161,6 +221,7 @@ function App() {
     wait(true);
     err("");
     try {
+      remember = e.currentTarget.elements.personal.checked;
       const { email, password } = Object.fromEntries(
         new FormData(e.currentTarget),
       );
@@ -178,14 +239,27 @@ function App() {
       wait(false);
     }
   }
+  if (user === undefined)
+    return (
+      <div className="panel center" role="status">
+        <Brand />
+        <p>Đang mở FBN Care…</p>
+      </div>
+    );
   if (user)
     return (
       <Dashboard
         key={user}
         demo={user === "demo"}
-        exit={() => {
-          set(null);
-          if (user !== "demo") db.auth.signOut({ scope: "local" });
+        exit={async () => {
+          if (user === "demo") return set(null);
+          set(undefined);
+          try {
+            await db.auth.signOut({ scope: "local" });
+          } finally {
+            storage.removeItem(authKey);
+            set(null);
+          }
         }}
       />
     );
@@ -212,8 +286,11 @@ function App() {
       </section>
       <form className="login panel" onSubmit={login}>
         <ShieldCheck className="green" size={36} />
-        <h2>Đăng nhập</h2>
-        <p>Dùng tài khoản được nhà trường phân quyền.</p>
+        <h2>Truy cập FBN Care</h2>
+        <p>
+          Đăng nhập bằng tài khoản của trường. Trên máy cá nhân đã được duyệt,
+          lần sau thầy cô sẽ vào thẳng danh sách học sinh.
+        </p>
         <label>
           Tên đăng nhập hoặc email
           <input
@@ -234,6 +311,15 @@ function App() {
             type="password"
             autoComplete="current-password"
           />
+        </label>
+        <label style={{ display: "flex", alignItems: "center", gap: 9 }}>
+          <input
+            style={{ width: 18, height: 18, padding: 0, flexShrink: 0 }}
+            type="checkbox"
+            defaultChecked
+            name="personal"
+          />
+          Ghi nhớ trên máy cá nhân của giáo viên
         </label>
         {!db && <p role="alert">Chưa có cấu hình Supabase hợp lệ.</p>}
         {error && <p role="alert">{error}</p>}
@@ -325,8 +411,8 @@ function ClassOverview({ staff, device, load, loading, view }) {
           </button>
         </div>
         <p className="hint">
-          Mỗi trình duyệt cá nhân chỉ cần xác nhận một lần. Không đăng ký trên
-          máy dùng chung.
+          Giữ trang này mở. Sau khi được duyệt, danh sách sẽ tự hiện trong
+          khoảng 15 giây. Chỉ đăng ký trên máy cá nhân.
         </p>
       </section>
     </>
@@ -338,7 +424,7 @@ function Dashboard({ demo, exit }) {
     ),
     [error, err] = state(""),
     [loading, wait] = state(false);
-  const [view, go] = state(0),
+  const [view, go] = state(demo ? 0 : 1),
     [level, L] = state(""),
     [room, R] = state(""),
     [prio, P] = state(""),
@@ -376,6 +462,7 @@ function Dashboard({ demo, exit }) {
         .setHeader("x-care-browser", browserKey(staff[0].user_id))
         .single();
       if (deviceError || !device) throw Error("device");
+      syncPersonalSession(staff, device.verified);
       if (!device.verified) {
         open(null);
         M("");
@@ -403,6 +490,33 @@ function Dashboard({ demo, exit }) {
   effect(() => {
     load();
   }, []);
+  effect(() => {
+    if (!data?.device || loading) return;
+    // Poll the pending registration without writing another device on every tick.
+    let stopped = false;
+    const timer = setInterval(async () => {
+      if (document.visibilityState !== "visible") return;
+      const { data: rows } = await db
+        .from("care_devices")
+        .select("id")
+        .eq("approved", true);
+      if (
+        !stopped &&
+        rows?.some(
+          (r) =>
+            r.id.replaceAll("-", "").slice(0, 12).toUpperCase() ===
+            data.device.device_code,
+        )
+      ) {
+        clearInterval(timer);
+        load();
+      }
+    }, 15000);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [data?.device, loading]);
   if (!data)
     return (
       <div className="panel center">

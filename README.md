@@ -26,13 +26,15 @@ Người kiêm nhiệm có nhiều dòng cùng UID. Quyền đọc là hợp cá
 - Học sinh → chọn lớp và học sinh → Ghi nhận. Dòng nhật ký lưu theo ngày sự việc, thời điểm nhập và người thực hiện. Thêm dòng mới để đính chính.
 - Trao đổi PH lưu hình thức, người tham gia, nội dung, bước tiếp theo và một tệp PDF/JPG/PNG tới 5 MB. Tệp nằm trong care-private. Sao lưu cả tệp và DB theo quy trình của trường.
 - Đánh giá ghi nhận định của người phụ trách. So sánh đánh giá cuối của hai kỳ liền nhau tính theo giờ Việt Nam, kỳ hiện tại gồm hôm nay. Không suy đoán từ nhận xét. Đánh giá mới không đặt hẹn sẽ kết thúc lịch cũ. Mức ưu tiên và tên GVCN trên danh sách dựa vào ghi nhận gần nhất tương ứng.
-- Bản nhập ban đầu là ảnh chụp dữ liệu theo thời điểm, không đồng bộ Sheets. Không gán ngày giả cho nhận xét gốc. Khi tải lại trang phải đăng nhập lại.
+- Bản nhập ban đầu là ảnh chụp dữ liệu theo thời điểm, không đồng bộ Sheets. Không gán ngày giả cho nhận xét gốc.
 
 ## Đăng nhập và duyệt trình duyệt
 
-Chạy sql/device.sql sau sql/setup.sql cho dự án mới. Bật active đúng từng lớp trong care_staff. Tài khoản có phân công vào thẳng Tổng quan. Đăng ký chỉ trên trình duyệt cá nhân. Giao diện hiển thị 12 ký tự đầu của id trong care_devices, bỏ dấu gạch ngang. Không sử dụng mã này làm mật khẩu.
+Chạy sql/device.sql sau sql/setup.sql cho dự án mới. Bật active đúng từng lớp trong care_staff. Tài khoản có phân công trên trình duyệt đã duyệt vào thẳng Học sinh. Đăng ký chỉ trên trình duyệt cá nhân. Giao diện hiển thị 12 ký tự đầu của id trong care_devices, bỏ dấu gạch ngang. Không sử dụng mã này làm mật khẩu.
 
-Xác minh trực tiếp với giáo viên qua kênh nội bộ đã biết. Đối chiếu user_id với UID trong Authentication và mã hiển thị với id của đúng một dòng care_devices. Chỉ bật approved cho dòng đó. Giáo viên bấm Kiểm tra quyền. Không duyệt theo tên hoặc chỉ theo yêu cầu trên website. Khi đổi máy, xóa bộ nhớ trình duyệt hoặc dùng cửa sổ riêng tư, cần duyệt lại. Tắt approved để thu hồi quyền của máy. Tắt active để thu hồi từng lớp.
+Xác minh trực tiếp với giáo viên qua kênh nội bộ đã biết. Đối chiếu user_id với UID trong Authentication và mã hiển thị với id của đúng một dòng care_devices. Chỉ bật approved cho dòng đó. Trang đang mở tự kiểm tra mỗi 15 giây khi hiển thị. Giáo viên cũng có thể bấm Kiểm tra quyền. Không duyệt theo tên hoặc chỉ theo yêu cầu trên website. Khi đổi máy, xóa bộ nhớ trình duyệt hoặc dùng cửa sổ riêng tư, cần duyệt lại. Tắt approved để thu hồi quyền của máy. Tắt active để thu hồi từng lớp.
+
+Trên máy cá nhân đã duyệt, tùy chọn Ghi nhớ lưu phiên Supabase để mở thẳng danh sách lần sau. Tài khoản quản trị, máy chưa duyệt hoặc bỏ chọn Ghi nhớ chỉ dùng phiên trong bộ nhớ. Đăng xuất để xóa phiên đã lưu. Khi phiên hết hiệu lực cần đăng nhập lại. Không lưu mật khẩu hoặc hồ sơ học sinh vào localStorage.
 
 Quyền truy cập được kiểm tra ở cơ sở dữ liệu theo lớp, tài khoản và phiên đã gắn với trình duyệt được duyệt. Đăng nhập lại trên cùng trình duyệt thay thế phiên cũ. Mật khẩu dùng chung vẫn có rủi ro mạo danh và thay đổi thông tin tài khoản. Nên dùng mật khẩu riêng.
 
