@@ -160,9 +160,13 @@ function App() {
     wait(true);
     err("");
     try {
-      const { error } = await db.auth.signInWithPassword(
-        Object.fromEntries(new FormData(e.currentTarget)),
+      const { email, password } = Object.fromEntries(
+        new FormData(e.currentTarget),
       );
+      const { error } = await db.auth.signInWithPassword({
+        email: email.trim().toLowerCase(),
+        password,
+      });
       if (error) err("Không đăng nhập được. Kiểm tra tài khoản và kết nối.");
     } finally {
       wait(false);
@@ -245,6 +249,101 @@ function Select({ items, first, ...props }) {
     </select>
   );
 }
+function WelcomeTeacher({ assignments, exit }) {
+  const [busy, wait] = state(false),
+    [msg, notify] = state(""),
+    [done, finish] = state(false);
+  async function change(e) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const { password, confirmation, current_password } = Object.fromEntries(
+      new FormData(form),
+    );
+    if (password !== confirmation)
+      return notify("Hai lần nhập mật khẩu mới chưa khớp.");
+    if (password === current_password || password.trim().length < 12)
+      return notify("Hãy chọn mật khẩu khác, tối thiểu 12 ký tự.");
+    wait(true);
+    notify("");
+    try {
+      const { error } = await db.auth.updateUser({
+        password,
+        current_password,
+      });
+      if (error) {
+        notify(
+          "Chưa đổi được mật khẩu. Kiểm tra mật khẩu hiện tại hoặc đăng nhập lại.",
+        );
+        return;
+      }
+      form.reset();
+      finish(true);
+    } catch {
+      notify("Không kết nối được. Vui lòng thử lại.");
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <div className="panel center" style={{ margin: "5vh auto" }}>
+      <Brand />
+      <h2 style={{ marginTop: 24 }}>Xin chào, {assignments[0].staff_name}</h2>
+      <p>{assignments.map((a) => a.duty + " · " + a.scope).join("  /  ")}</p>
+      <div className="notice">
+        <b>{done ? "Đã đổi mật khẩu. " : ""}Chờ xác nhận quyền xem hồ sơ</b>
+        <br />
+        Hãy đặt mật khẩu riêng, sau đó báo quản trị viên xác nhận lớp qua kênh
+        nội bộ. Nếu đã đổi mật khẩu, chỉ cần chờ xác nhận rồi đăng nhập lại.
+        Không gửi mật khẩu cho bất kỳ ai.
+      </div>
+      {!done && (
+        <form onSubmit={change}>
+          <label>
+            Mật khẩu hiện tại
+            <input
+              required
+              type="password"
+              name="current_password"
+              autoComplete="current-password"
+            />
+          </label>
+          <label>
+            Mật khẩu mới (ít nhất 12 ký tự)
+            <input
+              required
+              type="password"
+              minLength={12}
+              name="password"
+              autoComplete="new-password"
+            />
+          </label>
+          <label>
+            Nhập lại mật khẩu mới
+            <input
+              required
+              type="password"
+              minLength={12}
+              name="confirmation"
+              autoComplete="new-password"
+            />
+          </label>
+          {msg && <p role="alert">{msg}</p>}
+          <button className="primary" disabled={busy}>
+            {busy ? "Đang lưu…" : "Đổi mật khẩu"}
+          </button>
+        </form>
+      )}
+      <button
+        style={{ marginTop: 12, width: "100%" }}
+        onClick={exit}
+        disabled={busy}
+      >
+        Đăng xuất
+      </button>
+    </div>
+  );
+}
+
 function Dashboard({ demo, exit }) {
   const [data, save] = state(
       demo ? { students: samples, logs: examples, staff: demoStaff } : null,
@@ -280,8 +379,13 @@ function Dashboard({ demo, exit }) {
           if (data.length < 500) return rows;
         }
       };
-      const staff = await read("staff");
-      if (!staff.length) throw Error("no-access");
+      const assignments = await read("staff");
+      if (!assignments.length) throw Error("no-access");
+      const staff = assignments.filter((a) => a.active);
+      if (!staff.length) {
+        save({ pending: assignments });
+        return;
+      }
       const [students, logs] = await Promise.all([
         read("students"),
         read("log"),
@@ -312,6 +416,8 @@ function Dashboard({ demo, exit }) {
         <button onClick={exit}>Đăng xuất</button>
       </div>
     );
+  if (data.pending)
+    return <WelcomeTeacher assignments={data.pending} exit={exit} />;
   const { staff, students, logs } = data;
   const list = students
     .map((s) => summarize(s, logs, days))

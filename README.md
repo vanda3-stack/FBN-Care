@@ -27,3 +27,7 @@ Người kiêm nhiệm có nhiều dòng cùng UID. Quyền đọc là hợp cá
 - Trao đổi PH lưu hình thức, người tham gia, nội dung, bước tiếp theo và một tệp PDF/JPG/PNG tới 5 MB. Tệp nằm trong care-private. Sao lưu cả tệp và DB theo quy trình của trường.
 - Đánh giá ghi nhận định của người phụ trách. So sánh đánh giá cuối của hai kỳ liền nhau tính theo giờ Việt Nam, kỳ hiện tại gồm hôm nay. Không suy đoán từ nhận xét. Đánh giá mới không đặt hẹn sẽ kết thúc lịch cũ. Mức ưu tiên và tên GVCN trên danh sách dựa vào ghi nhận gần nhất tương ứng.
 - Bản nhập ban đầu là ảnh chụp dữ liệu theo thời điểm, không đồng bộ Sheets. Không gán ngày giả cho nhận xét gốc. Khi tải lại trang phải đăng nhập lại.
+
+## Xác nhận phân công
+
+Các dòng care_staff mới mặc định active=false. Giáo viên đăng nhập, đặt mật khẩu riêng rồi xác nhận danh tính và lớp với quản trị viên qua kênh độc lập. Chỉ sau khi xác minh, quản trị viên bật active cho từng dòng đúng lớp trong Table Editor. Đăng nhập lại bằng mật khẩu riêng để có phiên mới. Không dùng mật khẩu chung lâu dài. Với dự án mới hãy tạo mật khẩu riêng ngay từ đầu. Dự án đã triển khai có kiểm tra bổ sung để chặn kích hoạt khi còn dùng mật khẩu khởi tạo.

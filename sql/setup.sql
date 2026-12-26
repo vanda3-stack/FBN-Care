@@ -2,6 +2,7 @@
 begin;
 create table public.care_staff (
  id uuid primary key default gen_random_uuid(),
+ active boolean not null default false, ready_at timestamptz,
  user_id uuid not null references auth.users(id) on delete cascade,
  staff_name text not null check(length(trim(staff_name))>0),
  duty text not null check(duty in ('Admin','GVCN','GVBM','CTHĐ','Khối trưởng')),
@@ -41,9 +42,23 @@ grant select on public.care_staff,public.care_students,public.care_log to authen
 grant insert(name,room,term,study,conduct) on public.care_students to authenticated;
 grant insert(student_id,writer,duty,kind,day,body,subject,outcome,progress,priority,follow_up,attachment,filename) on public.care_log to authenticated;
 create policy own_assignments on public.care_staff for select to authenticated using(user_id=auth.uid());
-create function public.care_allowed(cls text, restricted boolean, as_role text default null, as_name text default null)
+create schema if not exists care_ops;
+revoke all on schema care_ops from public,anon,authenticated;
+create function care_ops.check_enrolment() returns trigger language plpgsql security invoker set search_path='' as $$
+begin
+ if new.active and (tg_op='INSERT' or not old.active or old.user_id<>new.user_id) then
+  if not exists(select 1 from auth.users u where u.id=new.user_id and u.email_confirmed_at is not null and u.encrypted_password is not null and (current_setting('care.initial_password',true) is null or u.encrypted_password<>extensions.crypt(current_setting('care.initial_password',true),u.encrypted_password))) then
+    raise exception 'Cần đặt mật khẩu riêng trước khi cấp quyền hồ sơ';
+  end if;
+  new.ready_at=clock_timestamp();
+ end if;
+ return new;
+end $$;
+create trigger care_activation_check before insert or update on public.care_staff for each row execute function care_ops.check_enrolment();
+create or replace function public.care_allowed(cls text, restricted boolean, as_role text default null, as_name text default null)
 returns boolean language sql stable security invoker set search_path='' as $$
- select exists(select from public.care_staff f where f.user_id=auth.uid()
+ select exists(select from public.care_staff f where f.user_id=auth.uid() and f.active
+ and exists(select 1 from jsonb_array_elements(auth.jwt()->'amr') m where m->>'method'='password' and f.ready_at < to_timestamp((m->>'timestamp')::bigint))
  and (as_role is null or f.duty=as_role) and (as_name is null or f.staff_name=as_name)
  and (not restricted or f.duty<>'GVBM')
  and (f.duty='Admin' or f.scope=cls or (f.duty='Khối trưởng' and f.scope=substring(cls from '^[0-9]+'))))
