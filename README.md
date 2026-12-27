@@ -3,7 +3,7 @@
 React + Vite, Supabase Auth, PostgreSQL và Storage. Node 22.12+.
 Cloudflare Pages dùng npm run build và dist trên main.
 Cấu hình VITE_SUPABASE_URL và VITE_SUPABASE_PUBLISHABLE_KEY. Chỉ sử dụng khóa công khai.
-Dữ liệu mẫu được lưu cục bộ trên trình duyệt. Dữ liệu nghiệp vụ phải ở Supabase, tránh lưu hồ sơ, tài liệu và bản xuất SQL trong kho Git.
+Dữ liệu nghiệp vụ phải ở Supabase, tránh lưu hồ sơ, tài liệu và bản xuất SQL trong kho Git.
 
 ## Cài đặt lần đầu
 
@@ -23,7 +23,7 @@ Người kiêm nhiệm có nhiều dòng cùng UID. Quyền đọc là hợp cá
 
 ## Sử dụng
 
-- Học sinh → chọn lớp và học sinh → Ghi nhận. Dòng nhật ký lưu theo ngày sự việc, thời điểm nhập và người thực hiện. Thêm dòng mới để đính chính.
+- Học sinh → chọn lớp và học sinh → Ghi nhận. Dòng nhật ký lưu theo ngày sự việc, thời điểm nhập và người thực hiện. Người có quyền chỉnh sửa có thể cập nhật nội dung hoặc chuyển ghi nhận vào Thùng rác.
 - Trao đổi PH lưu hình thức, người tham gia, nội dung, bước tiếp theo và một tệp PDF/JPG/PNG tới 5 MB. Tệp nằm trong care-private. Sao lưu cả tệp và DB theo quy trình của trường.
 - Đánh giá ghi nhận định của người phụ trách. So sánh đánh giá cuối của hai kỳ liền nhau tính theo giờ Việt Nam, kỳ hiện tại gồm hôm nay. Không suy đoán từ nhận xét. Đánh giá mới không đặt hẹn sẽ kết thúc lịch cũ. Mức ưu tiên và tên GVCN trên danh sách dựa vào ghi nhận gần nhất tương ứng.
 - Bản nhập ban đầu là ảnh chụp dữ liệu theo thời điểm, không đồng bộ Sheets. Không gán ngày giả cho nhận xét gốc.
@@ -48,17 +48,18 @@ Xóa tài khoản thu hồi phiên, xóa phân công và danh tính đăng nhậ
 
 ## Đọc hồ sơ toàn trường
 
-Chạy sql/school_read.sql sau sql/directory.sql. Tất cả tài khoản nhân viên đang hoạt động trên trình duyệt đã duyệt được xem thông tin học sinh, toàn bộ nội dung đã nhập từ bảng nguồn (kể cả trao đổi PH trong bảng), ghi nhận học tập, rèn luyện và đánh giá không kèm tệp. Ghi nhật ký, biện pháp, trao đổi PH mới và tài liệu riêng vẫn theo phân công. Không dùng dữ liệu mẫu để kiểm tra quyền thực tế.
+Chạy sql/school_read.sql sau sql/directory.sql. Tất cả tài khoản nhân viên đang hoạt động trên trình duyệt đã duyệt được xem thông tin học sinh, toàn bộ nội dung đã nhập từ bảng nguồn (kể cả trao đổi PH trong bảng), ghi nhận học tập, rèn luyện và đánh giá không kèm tệp. Ghi nhật ký, biện pháp, trao đổi PH mới và tài liệu riêng vẫn theo phân công.
 
 ## Trang tổng quan
 
-Chạy sql/overview.sql sau khi cài các bảng. Khách mở /noi-bo xem được số học sinh, số lớp và phân bố theo cấp học cùng công cụ tính ngày rà soát. Bảng care_overview chỉ chứa một dòng số liệu tổng hợp, tự cập nhật khi danh sách thay đổi. Ẩn phân bố khi một trong hai nhóm có dưới 5 học sinh. Không cấp quyền khách trên hồ sơ, danh sách tên, nhật ký hay tệp.
+Chạy sql/overview.sql sau khi cài các bảng. Khách mở trang chủ xem được số học sinh, số lớp và phân bố theo cấp học cùng công cụ tính ngày rà soát. Bảng care_overview chỉ chứa một dòng số liệu tổng hợp, tự cập nhật khi danh sách thay đổi. Ẩn phân bố khi một trong hai nhóm có dưới 5 học sinh. Không cấp quyền khách trên hồ sơ, danh sách tên, nhật ký hay tệp.
 
-Nút Hồ sơ nội bộ mở phần xác thực khi cần truy cập dữ liệu cá nhân. Máy có phiên giáo viên còn hiệu lực mở thẳng danh sách sau khi kiểm tra quyền. Đăng xuất quay về tổng quan.
+Nút Mở danh sách học sinh mở phần xác thực khi cần truy cập dữ liệu cá nhân. Máy có phiên giáo viên còn hiệu lực mở thẳng danh sách sau khi kiểm tra quyền. Đăng xuất quay về tổng quan.
 
+## Sửa và khôi phục hồ sơ
 
-## Bản mẫu không cần tài khoản
+Chạy sql/record_edits.sql sau sql/overview.sql khi cài mới. Trang chủ dùng dữ liệu Supabase. Hai tệp Google Sheets chỉ dùng để nhập ban đầu. Website không đọc lại, ghi ngược hoặc xóa dòng trên Sheets. Mọi thay đổi bản mẫu trước đây vẫn tách riêng trong trình duyệt và không được nhập vào cơ sở dữ liệu.
 
-Đường dẫn / mở danh sách mẫu, không khởi tạo kết nối Supabase. Chọn Thêm học sinh hoặc mở một học sinh để sửa, xóa, thêm ghi nhận và chỉnh sửa lịch sử. Xóa hồ sơ cũng xóa ghi nhận liên quan. Có thể hoàn tác thao tác gần nhất trước khi tải lại.
+Mở một học sinh rồi chọn Sửa hồ sơ hoặc Xóa học sinh. Từng ghi nhận cũng có nút sửa và xóa. Sau khi nhấn Lưu thay đổi, website đọc lại dữ liệu từ máy chủ. Khi một người khác đã lưu trước, tải lại để xem phiên bản mới nhất trước khi sửa. Ngày và tác giả của ghi nhận gốc được giữ nguyên.
 
-Các thay đổi của bản mẫu được lưu trong localStorage tại fbn.sample.v1, chỉ dùng chung giữa các thẻ của cùng hồ sơ trình duyệt. Xóa dữ liệu trang sẽ làm mất thay đổi cục bộ. Không nhập thông tin thật. Nút Toàn trường dẫn đến /noi-bo để xem thống kê và truy cập khu vực riêng. Máy chủ cần phục vụ index.html cho /noi-bo theo cơ chế SPA.
+Quyền trên máy đã xác nhận theo phạm vi lớp hoặc khối. Admin quản lý toàn trường. GVBM có thể thêm ghi nhận theo phân công. Thùng rác cho phép khôi phục học sinh cùng lịch sử, hoặc khôi phục từng ghi nhận đã xóa riêng. Không cấp quyền xóa vĩnh viễn cho người dùng web.

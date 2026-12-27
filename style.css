@@ -762,18 +762,18 @@ nav {
   }
 }
 
-.sample-status {
+.record-status {
   border-radius: 12px;
   background: #e0f4ed;
   color: var(--sage);
   padding: 8px 14px;
   margin-bottom: 18px;
 }
-.sample-tools {
+.record-tools {
   margin-top: 12px;
 }
-.sample-status button,
-.sample-tools button {
+.record-status button,
+.record-tools button {
   padding: 7px 10px;
   font-size: 13px;
 }

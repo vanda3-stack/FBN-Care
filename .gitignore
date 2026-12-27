@@ -11,3 +11,4 @@ dist/
 !sql/school_read.sql
 
 !sql/overview.sql
+!sql/record_edits.sql

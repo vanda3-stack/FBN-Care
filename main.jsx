@@ -80,11 +80,9 @@ function syncPersonalSession(staff, verified) {
     }
   } catch {} // Storage may be unavailable on a restricted device.
 }
-// The public sample works entirely on this browser. Only the internal page
-// initializes a Supabase client.
-const internalPage = location.pathname.replace(/\/+$/, "") === "/noi-bo";
+if (location.pathname.replace(/\/+$/, "") === "/noi-bo")
+  history.replaceState(null, "", "/");
 const db =
-  internalPage &&
   /^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(url || "") &&
   key?.startsWith("sb_publishable_")
     ? createClient(url, key, {
@@ -125,88 +123,6 @@ const allowed = (a, s) =>
   a.duty === "Admin" ||
   a.scope === s.room ||
   (a.duty === "Khối trưởng" && a.scope === String(parseInt(s.room)));
-const demoStaff = ["GVCN", "Khối trưởng", "GVBM", "CTHĐ", "Admin"].map(
-  (duty, id) => ({
-    id: String(id),
-    duty,
-    staff_name: "GV minh họa",
-    scope: ["9A3", "9", "9A3", "9A3", "*"][id],
-  }),
-);
-const samples = [
-  "9A3",
-  "8A1",
-  "7A2",
-  "6A5",
-  "10A2",
-  "11A1",
-  "12A3",
-  "10D1",
-].map((room, i) => ({
-  id: String(i),
-  name: "Học sinh mẫu 0" + (i + 1),
-  room,
-  study: "Mục tiêu trong tuần là hoàn thành bài tập đúng hạn.",
-  conduct: "Theo dõi việc chuẩn bị đồ dùng trước giờ học.",
-  term: "Học kỳ I",
-}));
-const examples = samples.flatMap((s, i) =>
-  [0, 1].map((j) => ({
-    student_id: s.id,
-    id: s.id + j,
-    kind: j ? "Đánh giá" : "Trao đổi PH",
-    duty: "GVCN",
-    writer: "GV minh họa",
-    day: date(j ? -i : -12),
-    progress: j ? progress[i % 3] : null,
-    priority: j ? priorities[(i + 1) % 3] : null,
-    subject: j ? null : "Trao đổi với gia đình",
-    outcome: j ? null : "Rà soát việc nộp bài vào cuối tuần.",
-    body: j
-      ? [
-          "Đã nộp đủ bài 5 buổi liên tiếp.",
-          "Duy trì 3 buổi đúng hạn mỗi tuần.",
-          "Cần hỗ trợ lập lịch tự học.",
-        ][i % 3]
-      : "Gia đình thống nhất cùng theo dõi lịch nộp bài.",
-    follow_up: j ? date(4 - i) : null,
-  })),
-);
-const sampleKey = "fbn.sample.v1";
-function readSample() {
-  try {
-    const raw = localStorage.getItem(sampleKey);
-    if (raw) {
-      const { students, logs } = JSON.parse(raw);
-      if (
-        !Array.isArray(students) ||
-        !Array.isArray(logs) ||
-        !students.every(
-          (s) =>
-            typeof s?.name === "string" &&
-            typeof s.room === "string" &&
-            typeof s.id === "string",
-        ) ||
-        !logs.every(
-          (e) =>
-            typeof e?.body === "string" &&
-            typeof e.student_id === "string" &&
-            typeof e.day === "string",
-        )
-      )
-        throw Error();
-      return { students, logs, staff: demoStaff, raw };
-    }
-  } catch {
-    return {
-      students: samples,
-      logs: examples,
-      staff: demoStaff,
-      unavailable: true,
-    };
-  }
-  return { students: samples, logs: examples, staff: demoStaff, raw: null };
-}
 function summarize(s, events, days) {
   const logs = events
     .filter((e) => e.student_id === s.id)
@@ -244,7 +160,7 @@ function Brand() {
     </div>
   );
 }
-function Overview({ children, preview }) {
+function Overview({ children }) {
   const modal = React.useRef(null);
   const [internal, setInternal] = state(false);
   effect(() => {
@@ -291,7 +207,7 @@ function Overview({ children, preview }) {
         <div className="line">
           <Brand />
           <button className="primary" onClick={() => setInternal(true)}>
-            <ShieldCheck /> Hồ sơ nội bộ
+            <ShieldCheck /> Mở danh sách học sinh
           </button>
         </div>
       </div>
@@ -377,8 +293,8 @@ function Overview({ children, preview }) {
                 </div>
               </div>
             ))}
-            <button onClick={preview}>
-              Xem thử với dữ liệu mẫu <ArrowRight />
+            <button onClick={() => setInternal(true)}>
+              Quản lý học sinh <ArrowRight />
             </button>
           </section>
           <section className="panel">
@@ -412,10 +328,11 @@ function Overview({ children, preview }) {
               </div>
             </div>
             <small>
-              Để đặt lịch hoặc ghi nhận cho từng học sinh, hãy mở hồ sơ nội bộ.
+              Để đặt lịch hoặc ghi nhận cho từng học sinh, hãy mở danh sách học
+              sinh.
             </small>
             <button className="primary" onClick={() => setInternal(true)}>
-              Mở hồ sơ nội bộ <ArrowRight />
+              Mở danh sách học sinh <ArrowRight />
             </button>
           </section>
         </div>
@@ -424,7 +341,7 @@ function Overview({ children, preview }) {
         <dialog
           ref={modal}
           onClose={() => setInternal(false)}
-          aria-label="Hồ sơ nội bộ"
+          aria-label="Xác nhận giáo viên"
         >
           <button
             className="close-internal"
@@ -489,7 +406,6 @@ function App() {
     return (
       <Dashboard
         key={user}
-        demo={false}
         exit={async () => {
           err("");
           set(undefined);
@@ -503,10 +419,10 @@ function App() {
       />
     );
   return (
-    <Overview preview={() => location.assign("/")}>
+    <Overview>
       <form className="login" onSubmit={login}>
         <ShieldCheck className="green" size={36} />
-        <h2>Hồ sơ nội bộ</h2>
+        <h2>Xác nhận giáo viên</h2>
         <p>
           Đăng nhập bằng tài khoản của trường. Trên máy cá nhân đã được duyệt,
           lần sau thầy cô sẽ vào thẳng danh sách học sinh.
@@ -635,11 +551,11 @@ function ClassOverview({ staff, device, load, loading, view }) {
     </>
   );
 }
-function Dashboard({ demo, exit }) {
-  const [data, save] = state(() => (demo ? readSample() : null)),
+function Dashboard({ exit }) {
+  const [data, save] = state(null),
     [error, err] = state(""),
     [loading, wait] = state(false);
-  const [undo, setUndo] = state(null),
+  const [saving, setSaving] = state(false),
     [message, notify] = state("");
   const [view, go] = state(1),
     [level, L] = state(""),
@@ -652,73 +568,7 @@ function Dashboard({ demo, exit }) {
     [sid, open] = state(null),
     [modal, M] = state(""),
     [tab, B] = state("Tất cả");
-  effect(() => {
-    if (!demo) return;
-    function refreshSample(e) {
-      if (e.key !== sampleKey && e.key !== null) return;
-      save(readSample());
-      setUndo(null);
-      M("");
-      open(null);
-      notify("Danh sách đã thay đổi ở một thẻ khác.");
-    }
-    window.addEventListener("storage", refreshSample);
-    return () => window.removeEventListener("storage", refreshSample);
-  }, [demo]);
-  function commitSample(students, logs, label, allowUndo = true) {
-    if (!demo) throw Error("Chỉ dùng cho bản mẫu.");
-    const next = { students, logs, staff: demoStaff };
-    if (data.unavailable) next.unavailable = true;
-    else {
-      if (localStorage.getItem(sampleKey) !== data.raw)
-        throw Error("Dữ liệu đã thay đổi. Hãy tải lại trang.");
-      next.raw = JSON.stringify({ students, logs });
-      localStorage.setItem(sampleKey, next.raw);
-    }
-    setUndo(allowUndo ? { students: data.students, logs: data.logs } : null);
-    save(next);
-    notify(label);
-  }
-  function removeSample(entry) {
-    if (!demo || !student) return;
-    const question = entry
-      ? "Xóa ghi nhận này?"
-      : "Xóa hồ sơ " +
-        student.name +
-        " cùng " +
-        student.logs.length +
-        " ghi nhận?";
-    if (!window.confirm(question)) return;
-    try {
-      if (entry)
-        commitSample(
-          students,
-          logs.filter((l) => l.id !== entry.id),
-          "Đã xóa ghi nhận.",
-        );
-      else {
-        commitSample(
-          students.filter((s) => s.id !== student.id),
-          logs.filter((l) => l.student_id !== student.id),
-          "Đã xóa hồ sơ và các ghi nhận liên quan.",
-        );
-        jump(1);
-      }
-    } catch {
-      notify("Không thể lưu. Hãy kiểm tra bộ nhớ và tải lại trang.");
-    }
-  }
-  function restoreSample() {
-    if (!undo || !demo) return;
-    try {
-      commitSample(undo.students, undo.logs, "Đã hoàn tác.", false);
-      if (sid && !undo.students.some((s) => s.id === sid)) jump(1);
-    } catch {
-      notify("Không thể hoàn tác. Hãy tải lại trang.");
-    }
-  }
   async function load() {
-    if (demo) return;
     err("");
     wait(true);
     try {
@@ -810,7 +660,29 @@ function Dashboard({ demo, exit }) {
         <button onClick={exit}>Đăng xuất</button>
       </div>
     );
-  const { staff, students, logs } = data;
+  const { staff } = data;
+  const students = data.students.filter((s) => !s.archived);
+  const logs = data.logs.filter((e) => !e.archived);
+  const schoolEditor =
+    !data.device && staff.some((a) => a.school_editor || a.duty === "Admin");
+  const canEdit = (s) =>
+    !!s &&
+    !data.device &&
+    (schoolEditor || staff.some((a) => a.duty !== "GVBM" && allowed(a, s)));
+  const trash = [
+    ...data.students
+      .filter((s) => s.archived && canEdit(s))
+      .map((s) => ({ row: s, name: s.name + " · " + s.room, log: false })),
+    ...data.logs
+      .filter((e) => e.archived)
+      .flatMap((e) => {
+        const s = students.find((s) => s.id === e.student_id);
+        return canEdit(s)
+          ? [{ row: e, name: s.name + " · " + e.kind, log: true }]
+          : [];
+      }),
+  ];
+
   const list = students
     .map((s) => summarize(s, logs, days))
     .sort(
@@ -850,52 +722,73 @@ function Dashboard({ demo, exit }) {
     B("Tất cả");
     window.scrollTo(0, 0);
   }
-  const isAdmin =
-    !demo && !data.device && staff.some((a) => a.duty === "Admin");
+  const isAdmin = !data.device && staff.some((a) => a.duty === "Admin");
   const nav = [
     ["Tổng quan", LayoutDashboard],
     ["Học sinh", Users],
     ["Lịch rà soát", CalendarDays],
+    ...(!data.device && staff.some((a) => a.duty !== "GVBM" || a.school_editor)
+      ? [["Thùng rác", Trash2]]
+      : []),
     ...(isAdmin ? [["Tài khoản", ShieldCheck]] : []),
   ];
-  const roles = demo
-    ? demoStaff
-        .filter((a) => a.duty !== "Admin")
-        .map((a) => ({
-          ...a,
-          scope: student
-            ? a.duty === "Khối trưởng"
-              ? String(parseInt(student.room))
-              : student.room
-            : a.scope,
-        }))
-    : staff.filter((a) => !student || allowed(a, student));
-  const manager = !data.device && roles.some((a) => a.duty !== "GVBM");
-  async function insert(row) {
-    const add = modal === "new",
-      table = add ? "students" : "log";
-    if (demo) {
-      const profile = add || modal === "edit";
-      const original = modal === "edit" ? student : modal.entry;
-      const copy = {
-        ...row,
-        id: original?.id ?? crypto.randomUUID(),
-        created_at: original?.created_at ?? new Date().toISOString(),
-      };
-      const items = profile ? students : logs;
-      const next = original
-        ? items.map((item) => (item.id === original.id ? copy : item))
-        : [...items, copy];
-      commitSample(
-        profile ? next : students,
-        profile ? logs : next,
-        (original ? "Đã cập nhật " : "Đã thêm ") +
-          (profile ? "hồ sơ." : "ghi nhận."),
+  const roles = staff.filter((a) => !student || allowed(a, student));
+  const manager =
+    !data.device && (schoolEditor || roles.some((a) => a.duty !== "GVBM"));
+  async function updateRecord(table, record, changes) {
+    const { data: updated, error } = await db
+      .from("care_" + table)
+      .update(changes)
+      .eq("id", record.id)
+      .eq("revision", record.revision)
+      .select("id,revision")
+      .maybeSingle();
+    if (error)
+      throw Error("Không lưu được. Kiểm tra quyền, kết nối và nội dung.");
+    if (!updated)
+      throw Error(
+        "Hồ sơ đã thay đổi hoặc quyền truy cập đã hết. Tải lại trước khi sửa tiếp.",
       );
-      if (profile) {
-        jump(1);
-        visit(copy);
-      }
+  }
+  async function archive(record, log, restore = false) {
+    if (saving) return;
+    if (
+      !restore &&
+      !confirm(
+        log
+          ? "Chuyển ghi nhận này vào Thùng rác?"
+          : "Chuyển hồ sơ " +
+              record.name +
+              " cùng lịch sử theo dõi vào Thùng rác?",
+      )
+    )
+      return;
+    setSaving(true);
+    notify("");
+    try {
+      await updateRecord(log ? "log" : "students", record, {
+        archived: !restore,
+      });
+      if (!restore && !log) jump(1);
+      await load();
+      notify(
+        restore
+          ? "Đã khôi phục."
+          : "Đã chuyển vào Thùng rác. Có thể khôi phục tại đó.",
+      );
+    } catch (e) {
+      notify(e.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+  async function insert(row) {
+    const profile = modal === "new" || modal === "edit";
+    const table = profile ? "students" : "log";
+    const original = modal === "edit" ? student : modal.entry;
+    let created;
+    if (original) {
+      await updateRecord(table, original, row);
     } else {
       const { error, data } = await db
         .from("care_" + table)
@@ -903,11 +796,18 @@ function Dashboard({ demo, exit }) {
         .select()
         .single();
       if (error) throw error;
-      await load();
-      if (add) visit(data);
+      created = data;
     }
     M("");
     B("Tất cả");
+    if (profile) {
+      jump(1);
+      visit(original || created);
+    }
+    await load();
+    notify(
+      original ? "Đã lưu thay đổi trên hệ thống." : "Đã thêm vào hệ thống.",
+    );
   }
   return (
     <div className="shell">
@@ -926,54 +826,23 @@ function Dashboard({ demo, exit }) {
           ))}
         </nav>
         <div className="account">
-          {demo ? (
-            <>
-              <b>Dữ liệu mẫu</b>
-              <small>Chỉ trên trình duyệt này</small>
-            </>
-          ) : (
-            <>
-              <b>{staff[0].staff_name}</b>
-              <small>
-                {staff.map((a) => a.duty + " " + a.scope).join(" · ")}
-              </small>
-            </>
-          )}
+          <b>{staff[0].staff_name}</b>
+          <small>{staff.map((a) => a.duty + " " + a.scope).join(" · ")}</small>
+          {schoolEditor && <small>Quản lý hồ sơ toàn trường</small>}
         </div>
-        {demo ? (
-          <button onClick={() => location.assign("/noi-bo")}>
-            <School />
-            Toàn trường
-          </button>
-        ) : (
-          <button onClick={exit}>
-            <LogOut />
-            Đăng xuất
-          </button>
-        )}
+        <button onClick={exit}>
+          <LogOut />
+          Đăng xuất
+        </button>
       </aside>
       <main>
-        {demo && (
-          <>
-            <div className="notice">
-              <b>Bản mẫu</b> ·{" "}
-              {data.unavailable
-                ? "Không truy cập được bộ nhớ. Thay đổi chỉ giữ đến khi đóng hoặc tải lại trang."
-                : "Thay đổi được lưu riêng trên trình duyệt này."}{" "}
-              Không nhập thông tin thật.
-            </div>
-            {message && (
-              <div className="line sample-status" role="status">
-                <span>{message}</span>
-                {undo && (
-                  <button onClick={restoreSample}>
-                    <Undo2 />
-                    Hoàn tác
-                  </button>
-                )}
-              </div>
-            )}
-          </>
+        {message && (
+          <div className="line record-status" role="status">
+            {message}
+            <button onClick={() => notify("")} aria-label="Đóng thông báo">
+              <X />
+            </button>
+          </div>
         )}
         <header>
           <div>
@@ -984,24 +853,26 @@ function Dashboard({ demo, exit }) {
             <h1>{student ? student.name : nav[view]?.[0] || "Tổng quan"}</h1>
           </div>
           <div className="actions">
-            {demo && student && (
+            {canEdit(student) && (
               <>
                 <button onClick={() => M("edit")}>
                   <Pencil />
                   Sửa hồ sơ
                 </button>
-                <button className="red" onClick={() => removeSample(null)}>
+                <button
+                  className="red"
+                  disabled={saving || loading}
+                  onClick={() => archive(student, false)}
+                >
                   <Trash2 />
                   Xóa học sinh
                 </button>
               </>
             )}
-            {!demo && (
-              <button title="Tải lại" onClick={load} disabled={loading}>
-                <RefreshCw />
-              </button>
-            )}
-            {!data.device && view !== 3 && (
+            <button title="Tải lại" onClick={load} disabled={loading || saving}>
+              <RefreshCw />
+            </button>
+            {!data.device && view < 3 && (
               <select
                 aria-label="Kỳ đánh giá"
                 value={days}
@@ -1014,7 +885,7 @@ function Dashboard({ demo, exit }) {
                 ))}
               </select>
             )}
-            {view !== 3 && (student ? roles.length > 0 : manager) && (
+            {view < 3 && (student ? roles.length > 0 : manager) && (
               <button
                 className="primary"
                 onClick={() => M(student ? "log" : "new")}
@@ -1025,7 +896,42 @@ function Dashboard({ demo, exit }) {
             )}
           </div>
         </header>
-        {isAdmin && view === 3 ? (
+        {!data.device && view === 3 ? (
+          <section className="panel">
+            <h3>
+              <Trash2 />
+              Đã xóa · {trash.length}
+            </h3>
+            <p>
+              Khôi phục học sinh sẽ đưa cả lịch sử đi kèm về danh sách. Những
+              ghi nhận đã xóa riêng vẫn ở trong Thùng rác.
+            </p>
+            {trash.length === 0 && (
+              <small>Không có mục nào cần khôi phục.</small>
+            )}
+            {trash.map(({ row, name, log }) => (
+              <article key={row.id} className="line">
+                <div>
+                  <b>{name}</b>
+                  {log && <p>{row.body}</p>}
+                  <small>
+                    {row.changed_at &&
+                      new Date(row.changed_at).toLocaleString("vi-VN", {
+                        timeZone: "Asia/Ho_Chi_Minh",
+                      })}
+                  </small>
+                </div>
+                <button
+                  disabled={saving || loading}
+                  onClick={() => archive(row, log, true)}
+                >
+                  <Undo2 />
+                  Khôi phục
+                </button>
+              </article>
+            ))}
+          </section>
+        ) : isAdmin && view === 4 ? (
           <React.Suspense fallback={<p>Đang mở danh sách tài khoản…</p>}>
             <Accounts db={db} />
           </React.Suspense>
@@ -1036,10 +942,10 @@ function Dashboard({ demo, exit }) {
           />
         ) : student ? (
           <Profile
-            {...{ student, days, tab, B, manager, demo }}
+            {...{ student, days, tab, B, manager }}
             editEntry={(entry) => M({ entry })}
-            removeEntry={removeSample}
-            readOnly={!roles.length}
+            removeEntry={(entry) => archive(entry, true)}
+            readOnly={!roles.length && !manager}
             back={() => open(null)}
           />
         ) : (
@@ -1085,9 +991,9 @@ function Dashboard({ demo, exit }) {
               </>
             )}
             <section className="panel roster">
-              {demo && (
+              {manager && (
                 <small style={{ marginBottom: 12 }}>
-                  Chọn học sinh để sửa hồ sơ, xóa hoặc thêm ghi nhận.
+                  Chọn học sinh để sửa hồ sơ hoặc thêm ghi nhận theo phân công.
                 </small>
               )}
               <div className="line">
@@ -1189,9 +1095,10 @@ function Dashboard({ demo, exit }) {
             </section>
           </>
         )}
-        {modal && roles.length > 0 && (
+        {modal && (roles.length > 0 || manager) && (
           <Entry
-            {...{ roles, demo, insert }}
+            roles={modal === "edit" || modal.entry ? staff : roles}
+            insert={insert}
             student={modal === "edit" ? null : student}
             original={modal === "edit" ? student : modal.entry}
             close={() => M("")}
@@ -1209,7 +1116,6 @@ function Profile({
   tab,
   B,
   manager,
-  demo,
   back,
   readOnly,
 }) {
@@ -1233,7 +1139,6 @@ function Profile({
       : tab === "Tất cả" || e.kind === tab || e.duty === tab,
   );
   async function download(e) {
-    if (demo) return;
     const { data, error } = await db.storage
       .from("care-private")
       .download(e.attachment);
@@ -1349,8 +1254,8 @@ function Profile({
               </p>
             )}
             {e.follow_up && <small>Hẹn rà soát · {fmt(e.follow_up)}</small>}
-            {demo && (
-              <div className="actions sample-tools">
+            {manager && (
+              <div className="actions record-tools">
                 <button onClick={() => editEntry(e)}>
                   <Pencil />
                   Sửa ghi nhận
@@ -1373,7 +1278,7 @@ function Profile({
     </>
   );
 }
-function Entry({ student, roles, demo, insert, close, original }) {
+function Entry({ student, roles, insert, close, original }) {
   const [role, A] = state(
       roles.find((a) => a.duty === original?.duty)?.id ?? roles[0].id,
     ),
@@ -1382,7 +1287,7 @@ function Entry({ student, roles, demo, insert, close, original }) {
     [busy, W] = state(false),
     [error, E] = state("");
   const chosen = roles.find((r) => r.id === role),
-    gv = chosen.duty === "GVBM",
+    gv = (original?.duty || chosen.duty) === "GVBM",
     ph = kind === "Trao đổi PH";
   async function submit(e) {
     e.preventDefault();
@@ -1401,20 +1306,23 @@ function Entry({ student, roles, demo, insert, close, original }) {
         if (
           !row.name ||
           !row.room ||
-          (!demo && !roles.some((r) => r.duty !== "GVBM" && allowed(r, row)))
+          !roles.some(
+            (r) => r.school_editor || (r.duty !== "GVBM" && allowed(r, row)),
+          )
         )
           throw Error("Kiểm tra tên và lớp được phân công.");
       } else {
         if (!row.body || (gv && !row.subject))
           throw Error("Điền đủ nội dung và môn phụ trách.");
-        Object.assign(row, {
-          student_id: student.id,
-          duty: chosen.duty,
-          writer: chosen.staff_name,
-          kind,
-          day,
-        });
-        if (!demo && file?.size) {
+        if (!original)
+          Object.assign(row, {
+            student_id: student.id,
+            duty: chosen.duty,
+            writer: chosen.staff_name,
+            kind,
+            day,
+          });
+        if (!original && file?.size) {
           if (
             file.size > 5242880 ||
             !["application/pdf", "image/jpeg", "image/png"].includes(file.type)
@@ -1473,7 +1381,11 @@ function Entry({ student, roles, demo, insert, close, original }) {
             <X />
           </button>
         </div>
-        {demo && <small>Dữ liệu mẫu · Không nhập thông tin thật</small>}
+        {original && (
+          <small>
+            Thay đổi sẽ được lưu trực tiếp trên hệ thống của trường.
+          </small>
+        )}
         {!student ? (
           <>
             <label>
@@ -1514,49 +1426,58 @@ function Entry({ student, roles, demo, insert, close, original }) {
             <p>
               {student.name} · {student.room}
             </p>
-            <div className="pair">
-              <label>
-                Vai trò
-                <select
-                  value={role}
-                  onChange={(e) => {
-                    A(e.target.value);
-                    K(kinds[0]);
-                  }}
-                >
-                  {roles.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.duty} · {a.scope}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Ngày ghi nhận
-                <input
-                  type="date"
-                  required
-                  max={date()}
-                  value={day}
-                  onChange={(e) => Y(e.target.value)}
-                />
-              </label>
-            </div>
-            <label>
-              Loại ghi nhận
-              <Select
-                value={kind}
-                items={gv ? kinds.slice(0, 2) : kinds}
-                onChange={(e) => K(e.target.value)}
-              />
-            </label>
-            {(ph || kinds.slice(0, 2).includes(kind)) && (
+            {original ? (
+              <div className="notice">
+                {original.kind} · {original.writer} · {fmt(original.day)}
+                {original.filename && " · " + original.filename}
+              </div>
+            ) : (
+              <>
+                <div className="pair">
+                  <label>
+                    Vai trò
+                    <select
+                      value={role}
+                      onChange={(e) => {
+                        A(e.target.value);
+                        K(kinds[0]);
+                      }}
+                    >
+                      {roles.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.duty} · {a.scope}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Ngày ghi nhận
+                    <input
+                      type="date"
+                      required
+                      max={date()}
+                      value={day}
+                      onChange={(e) => Y(e.target.value)}
+                    />
+                  </label>
+                </div>
+                <label>
+                  Loại ghi nhận
+                  <Select
+                    value={kind}
+                    items={gv ? kinds.slice(0, 2) : kinds}
+                    onChange={(e) => K(e.target.value)}
+                  />
+                </label>
+              </>
+            )}
+            {(ph || original?.subject || kinds.slice(0, 2).includes(kind)) && (
               <label key={kind}>
                 {ph ? "Hình thức và người tham gia" : "Môn học / nội dung"}
                 <input
                   name="subject"
                   defaultValue={original?.subject ?? ""}
-                  required={gv || ph}
+                  required={gv || (ph && !original)}
                   placeholder={
                     ph ? "Gặp trực tiếp, bố học sinh…" : "Ví dụ Tin học"
                   }
@@ -1595,7 +1516,7 @@ function Entry({ student, roles, demo, insert, close, original }) {
                   <textarea
                     name="outcome"
                     defaultValue={original?.outcome ?? ""}
-                    required={ph}
+                    required={ph && !original}
                   />
                 </label>
                 <div className="pair">
@@ -1614,7 +1535,7 @@ function Entry({ student, roles, demo, insert, close, original }) {
                       name="follow_up"
                       defaultValue={original?.follow_up ?? ""}
                       required={kind === "Hẹn rà soát"}
-                      min={day}
+                      min={original ? original.day || undefined : day}
                       type="date"
                     />
                   </label>
@@ -1624,7 +1545,7 @@ function Entry({ student, roles, demo, insert, close, original }) {
                     Đánh giá này khép lại lịch hẹn cũ nếu không chọn ngày mới.
                   </small>
                 )}
-                {ph && !demo && (
+                {ph && !original && (
                   <label>
                     Biên bản, cam kết · PDF, JPG, PNG ≤ 5 MB
                     <input
@@ -1646,6 +1567,4 @@ function Entry({ student, roles, demo, insert, close, original }) {
     </dialog>
   );
 }
-createRoot(document.getElementById("root")).render(
-  internalPage ? <App /> : <Dashboard demo />,
-);
+createRoot(document.getElementById("root")).render(<App />);
