@@ -10,8 +10,8 @@ Dữ liệu nghiệp vụ phải ở Supabase, tránh lưu hồ sơ, tài liệu
 | Người sử dụng | Quyền |
 |---|---|
 | Khách | Đọc số học sinh, số lớp và số ghi nhận trong bảng tổng hợp, tính thử ngày rà soát |
-| Giáo viên đang hoạt động trên máy đã duyệt | Đọc, thêm, sửa, chuyển vào Thùng rác và khôi phục hồ sơ, ghi nhận toàn trường |
-| Admin trên máy đã duyệt | Toàn bộ quyền của giáo viên và quản lý tài khoản, phân công, thiết bị của giáo viên |
+| Giáo viên đang hoạt động đã đăng nhập và có quyền | Đọc, thêm, sửa, chuyển vào Thùng rác và khôi phục hồ sơ, ghi nhận toàn trường |
+| Admin đã đăng nhập và có quyền | Toàn bộ quyền của giáo viên và quản lý tài khoản, phân công, thiết bị của giáo viên |
 
 Trang chủ lấy số liệu từ một dòng trong `care_overview`. Hệ thống ẩn phân bố khi một trong hai cấp có dưới 5 học sinh. Khách không được truy cập danh sách tên, hồ sơ, nhật ký, tệp hoặc tài khoản. Supabase kiểm tra quyền trên từng yêu cầu.
 
@@ -33,16 +33,22 @@ Thứ tự chạy các tệp SQL
 8. `teacher_access.sql`
 9. `summary_counts.sql`
 10. `student_notes.sql`
+11. `direct_staff.sql`
+12. `login_mode.sql`
 
 Tệp `teacher_access.sql` cấp quyền chỉnh sửa toàn trường cho các phân công giáo viên hiện có và đặt giá trị mặc định của `school_editor` thành true cho phân công mới. Kiểm tra danh sách người dùng trước khi áp dụng. Mỗi người có thể có nhiều phân công GVCN, GVBM, CTHĐ theo lớp và Khối trưởng theo khối. Khi thêm ghi nhận, chọn đúng vai trò.
 
 ## Đăng nhập và quản trị
 
+Khi triển khai `direct_staff.sql`, kiểm tra danh sách tài khoản trước khi chạy. Tệp này ghi nhận một lần các UID giáo viên FE và admin đang hoạt động, đã xác nhận email. Những tài khoản này vào thẳng khi đăng nhập bằng mật khẩu với phiên Supabase mới còn hiệu lực. Mọi phân quyền dữ liệu vẫn áp dụng. Nếu đang chờ mã máy từ phiên cũ, hãy đăng xuất rồi đăng nhập lại. Khóa truy cập trong Tài khoản để thu hồi phiên.
+
+Tài khoản tạo sau thời điểm này cần duyệt máy lần đầu. Trạng thái từng tài khoản hiển thị trong Tài khoản.
+
 - Giáo viên nhập email FE hoặc phần trước @fe.edu.vn, quản trị viên dùng tên `admin`. Nên cấp mật khẩu riêng cho từng người. Dùng chung mật khẩu có nguy cơ bị mạo danh.
-- Với máy quản trị, chủ dự án xác minh độc lập danh tính, UID và mã máy hiển thị. Đối chiếu mã với 12 ký tự đầu của id sau khi bỏ dấu gạch ngang trong `care_devices`. Chỉ bật `approved` nếu khớp duy nhất một dòng của đúng UID. Mã máy dùng để đối chiếu, không phải mật khẩu.
-- Với máy giáo viên, admin đối chiếu mã trực tiếp qua kênh riêng đã biết rồi vào Tài khoản → Chờ duyệt. Trang đang mở tự kiểm tra sau khoảng 15 giây. Khi đổi trình duyệt hoặc xóa dữ liệu trang, cần xác nhận lại.
-- Ghi nhớ trên máy cá nhân lưu phiên Supabase sau khi thiết bị được duyệt. Máy chưa duyệt hoặc bỏ chọn Ghi nhớ chỉ dùng phiên trong bộ nhớ. Đăng xuất để xóa phiên đã lưu. Khi phiên hết hiệu lực cần đăng nhập lại. Website không lưu mật khẩu hoặc hồ sơ vào localStorage.
-- Admin có thể thêm, sửa, khóa, mở khóa và xóa tài khoản giáo viên. Sau khi mở khóa cần duyệt lại thiết bị. Xóa tài khoản thu hồi phiên, xóa phân công và danh tính đăng nhập, giữ bản ghi vô hiệu hóa để bảo toàn lịch sử. Kiểm tra lại `care_ops.manage_accounts` khi thay đổi cấu trúc Supabase Auth.
+- Với tài khoản quản trị ngoài danh sách đăng nhập trực tiếp, chủ dự án xác minh độc lập danh tính, UID và mã máy hiển thị. Đối chiếu mã với 12 ký tự đầu của id sau khi bỏ dấu gạch ngang trong `care_devices`. Chỉ bật `approved` nếu khớp duy nhất một dòng của đúng UID. Mã máy dùng để đối chiếu, không phải mật khẩu.
+- Với giáo viên ngoài danh sách đăng nhập trực tiếp, admin đối chiếu mã trực tiếp qua kênh riêng đã biết rồi vào Tài khoản → Chờ duyệt. Trang đang mở tự kiểm tra sau khoảng 15 giây. Khi đổi trình duyệt hoặc xóa dữ liệu trang, cần xác nhận lại.
+- Ghi nhớ trên máy cá nhân lưu phiên Supabase sau khi vào được hồ sơ. Phiên chờ duyệt hoặc bỏ chọn Ghi nhớ chỉ dùng phiên trong bộ nhớ. Đăng xuất để xóa phiên đã lưu. Khi phiên hết hiệu lực cần đăng nhập lại. Website không lưu mật khẩu hoặc hồ sơ vào localStorage.
+- Admin có thể thêm, sửa, khóa, mở khóa và xóa tài khoản giáo viên. Sau khi mở khóa, chỉ tài khoản ngoài danh sách trực tiếp cần duyệt lại thiết bị. Xóa tài khoản thu hồi phiên, xóa phân công và danh tính đăng nhập, giữ bản ghi vô hiệu hóa để bảo toàn lịch sử. Kiểm tra lại `care_ops.manage_accounts` khi thay đổi cấu trúc Supabase Auth.
 
 ## Hồ sơ học sinh
 

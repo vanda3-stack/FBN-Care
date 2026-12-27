@@ -15,3 +15,5 @@ dist/
 !sql/teacher_access.sql
 !sql/summary_counts.sql
 !sql/student_notes.sql
+!sql/direct_staff.sql
+!sql/login_mode.sql

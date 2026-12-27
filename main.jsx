@@ -479,8 +479,8 @@ function App() {
           Ghi nhớ trên máy cá nhân
         </label>
         <small>
-          Sau khi thiết bị được duyệt, thầy cô có thể mở lại danh sách mà không
-          cần nhập mật khẩu khi phiên còn hiệu lực.
+          Chỉ chọn trên máy cá nhân. Khi phiên còn hiệu lực, lần sau thầy cô sẽ
+          vào thẳng danh sách học sinh.
         </small>
         {!db && <p role="alert">Chưa có cấu hình Supabase hợp lệ.</p>}
         {error && <p role="alert">{error}</p>}
@@ -621,6 +621,7 @@ function Dashboard({ exit }) {
         .single();
       if (deviceError || !device) throw Error("device");
       syncPersonalSession(staff, device.verified);
+      if (!device.verified && !device.device_code) throw Error("new-session");
       if (!device.verified) {
         open(null);
         M("");
@@ -635,11 +636,13 @@ function Dashboard({ exit }) {
     } catch (e) {
       save(null);
       err(
-        e.message === "no-access"
-          ? "Tài khoản chưa được phân công lớp hoặc khối."
-          : e.message === "device"
-            ? "Chưa thể kiểm tra trình duyệt. Vui lòng tải lại."
-            : "Chưa tải được hồ sơ. Kiểm tra mạng và các bảng care_staff, care_students, care_log trên Supabase.",
+        e.message === "new-session"
+          ? "Phiên cũ đã hết hiệu lực. Chọn Đăng xuất rồi đăng nhập lại bằng tài khoản hiện có để vào thẳng danh sách học sinh."
+          : e.message === "no-access"
+            ? "Tài khoản chưa được phân công lớp hoặc khối."
+            : e.message === "device"
+              ? "Chưa thể kiểm tra trình duyệt. Vui lòng tải lại."
+              : "Chưa tải được hồ sơ. Kiểm tra mạng và các bảng care_staff, care_students, care_log trên Supabase.",
       );
     } finally {
       wait(false);

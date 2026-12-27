@@ -42,7 +42,11 @@ export default function Accounts({ db }) {
       }
       const { data, error } = await db.rpc("care_accounts", { task: "list" });
       if (error) throw error;
-      list(data);
+      list(
+        data.map((person) =>
+          person.direct_login ? { ...person, devices: [] } : person,
+        ),
+      );
     } catch (e) {
       err(
         e.code === "23505"
@@ -102,11 +106,8 @@ export default function Accounts({ db }) {
       <div className="user-counts">
         <span>{people.filter((a) => a.active).length} đang hoạt động</span>
         <span>
-          {
-            people.filter((a) => a.active && a.devices.some((d) => d.approved))
-              .length
-          }{" "}
-          đã có máy được duyệt
+          {people.filter((a) => a.active && a.direct_login).length} đăng nhập
+          trực tiếp
         </span>
         <span>{people.filter((a) => !a.active).length} đã khóa</span>
       </div>
@@ -127,8 +128,9 @@ export default function Accounts({ db }) {
         </button>
       </div>
       <p className="hint">
-        Giáo viên được duyệt có thể thêm, sửa, xóa và khôi phục dữ liệu toàn
-        trường. Đối chiếu mã máy trực tiếp với giáo viên trước khi duyệt.
+        Tài khoản đăng nhập trực tiếp được mở hồ sơ ngay sau khi nhập đúng mật
+        khẩu. Dùng Sửa → Khóa truy cập để ngừng quyền truy cập. Chỉ duyệt máy cho tài
+        khoản mới sau khi đối chiếu mã với giáo viên.
       </p>
       {note && <p role="status">{note}</p>}
       {!edit && problem && <p role="alert">{problem}</p>}
@@ -138,7 +140,10 @@ export default function Accounts({ db }) {
           <div className="line">
             <div style={{ minWidth: 0 }}>
               <b>{a.name}</b> · {a.active ? "Đang dùng" : "Đã khóa"}
-              <small>{a.email}</small>
+              <small>
+                {a.email} ·{" "}
+                {a.direct_login ? "Đăng nhập trực tiếp" : "Duyệt máy lần đầu"}
+              </small>
               {a.roles.map((r) => r.duty + " " + r.scope).join(" · ")}
               <small>
                 {a.last
@@ -351,8 +356,7 @@ export default function Accounts({ db }) {
               </select>
             </label>
             <small>
-              Đổi email, đặt lại mật khẩu hoặc khóa tài khoản sẽ thu hồi các
-              trình duyệt đã duyệt.
+              Đổi email, đặt lại mật khẩu hoặc khóa tài khoản sẽ thu hồi các phiên đăng nhập hiện có.
             </small>
             {problem && <p role="alert">{problem}</p>}
             <button disabled={busy} className="primary">
