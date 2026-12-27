@@ -23,3 +23,14 @@ export const categoryOf = (e) =>
   e.kind === "Trao đổi PH"
     ? "PH"
     : e.category || (e.source_key ? "Bảng nguồn" : roleGroup(e.duty) || "Khác");
+
+// Imported workbooks use both Roman and Arabic numerals, with different accents.
+export const terms = { HK1: "Học kỳ I", HK2: "Học kỳ II" };
+export function termKey(value) {
+  const k = norm(value || "").replace(/[\s._-]/g, "");
+  if (/^(?:hk|hock[iy])?(1|i)$/.test(k)) return "HK1";
+  if (/^(?:hk|hock[iy])?(2|ii)$/.test(k)) return "HK2";
+  return "";
+}
+export const gradeOf = (s) => String(parseInt(s.room, 10));
+export const noContact = "Chưa có ghi nhận PH";

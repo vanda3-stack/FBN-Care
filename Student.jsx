@@ -29,6 +29,8 @@ import {
   categoryOf,
 } from "./care.js";
 import "./student.css";
+import { Semester } from "./Reports.jsx";
+import { terms, termKey } from "./care.js";
 
 const groups = {
   GVCN: ["GVCN", Users, "Chủ nhiệm"],
@@ -282,7 +284,7 @@ export function Profile({
           <div>
             <h1>{s.name}</h1>
             <small>
-              {[type(s), s.term].filter(Boolean).join(" · ")}
+              {[type(s), terms[termKey(s.term)]].filter(Boolean).join(" · ")}
               {s.is_priority && (
                 <span className="priority-label">
                   <Flag /> Ưu tiên
@@ -427,7 +429,11 @@ export function Entry({
   original,
   db,
   initial,
+  defaultTerm,
 }) {
+  const [semester, chooseTerm] = useState(
+    original ? termKey(original.term) : defaultTerm || "",
+  );
   const [day, Y] = useState(original ? original.day || "" : date());
   const [busy, W] = useState(false),
     [error, E] = useState("");
@@ -487,6 +493,7 @@ export function Entry({
         Object.entries(form).map(([k, v]) => [k, v.trim() || null]),
       );
       if (!student) {
+        if (!terms[row.term]) throw Error("Vui lòng chọn học kỳ.");
         row.room = row.room?.toUpperCase();
         row.is_priority = row.is_priority === "on";
         if (
@@ -577,7 +584,7 @@ export function Entry({
             </h2>
             {student && (
               <small>
-                {student.name} · {student.room}
+                {student.name} · {student.room} · {terms[termKey(student.term)]}
                 {!ph && day && " · " + fmt(day)}
               </small>
             )}
@@ -613,6 +620,11 @@ export function Entry({
                     pattern="([6-9]|1[012])[A-Za-z]+[0-9]+"
                   />
                 </label>
+                <label>
+                  Học kỳ *<Semester value={semester} onChange={chooseTerm} />
+                </label>
+              </div>
+              <div>
                 <label className="priority-choice">
                   <input
                     type="checkbox"
@@ -627,11 +639,11 @@ export function Entry({
                 ảnh hưởng đến lớp.
               </small>
               <label>
-                Học tập
+                Học tập · GVCN
                 <textarea name="study" defaultValue={original?.study ?? ""} />
               </label>
               <label>
-                Rèn luyện
+                Rèn luyện · GVCN
                 <textarea
                   name="conduct"
                   defaultValue={original?.conduct ?? ""}

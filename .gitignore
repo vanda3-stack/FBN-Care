@@ -18,3 +18,5 @@ dist/
 !sql/direct_staff.sql
 !sql/login_mode.sql
 !sql/student_priority.sql
+!sql/trash_purge.sql
+!sql/semesters.sql

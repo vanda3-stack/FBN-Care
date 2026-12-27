@@ -6,7 +6,6 @@ import {
   Users,
   LogOut,
   Trash2,
-  Undo2,
   ArrowRight,
   Plus,
   Search,
@@ -23,6 +22,9 @@ import {
 } from "lucide-react";
 import { date, fmt, norm, type, levels, allowed, categoryOf } from "./care.js";
 import "./style.css";
+import { terms, termKey, gradeOf, noContact } from "./care.js";
+import { Semester, ByGrade, Export } from "./Reports.jsx";
+import Trash from "./Trash.jsx";
 const Profile = React.lazy(() =>
   import("./Student.jsx").then((module) => ({ default: module.Profile })),
 );
@@ -175,6 +177,7 @@ function Overview({ children }) {
           <div>
             <div className="cap">FPT SCHOOLS · BẮC NINH</div>
             <h1>Tổng quan toàn trường</h1>
+            <small>Tổng hợp tất cả học kỳ</small>
           </div>
           <button
             aria-label="Cập nhật số liệu"
@@ -506,6 +509,8 @@ function Dashboard({ exit }) {
     [message, notify] = state("");
   const [view, go] = state(1),
     [level, L] = state(""),
+    [semester, chooseTerm] = state(""),
+    [grade, G] = state(""),
     [room, R] = state(""),
     [prio, P] = state(""),
     [q, Q] = state(""),
@@ -619,18 +624,30 @@ function Dashboard({ exit }) {
   const trash = [
     ...data.students
       .filter((s) => s.archived && canEdit(s))
-      .map((s) => ({ row: s, name: s.name + " · " + s.room, log: false })),
+      .map((s) => ({
+        row: s,
+        name: s.name + " · " + s.room,
+        term: terms[termKey(s.term)],
+        log: false,
+      })),
     ...data.logs
       .filter((e) => e.archived)
       .flatMap((e) => {
         const s = students.find((s) => s.id === e.student_id);
         return canEdit(s)
-          ? [{ row: e, name: s.name + " · " + e.kind, log: true }]
+          ? [
+              {
+                row: e,
+                name: s.name + " · " + s.room + " · " + e.kind,
+                term: terms[termKey(s.term)],
+                log: true,
+              },
+            ]
           : [];
       }),
   ];
 
-  const list = students
+  const allStudents = students
     .map((s) => summarize(s, logs))
     .sort(
       (a, b) =>
@@ -638,7 +655,12 @@ function Dashboard({ exit }) {
         a.room.localeCompare(b.room, "vi", { numeric: true }) ||
         a.name.localeCompare(b.name, "vi"),
     );
-  const student = list.find((s) => s.id === sid);
+  const student = allStudents.find((s) => s.id === sid);
+  const list = allStudents.filter(
+    (s) => !semester || termKey(s.term) === semester,
+  );
+  const stageList = list.filter((s) => !level || type(s) === level);
+  const groupList = stageList.filter((s) => !grade || gradeOf(s) === grade);
   const stats = [
     ["Tổng học sinh", Users, "", list.length],
     ["Ưu tiên", Flag, "Ưu tiên", list.filter((s) => s.is_priority).length],
@@ -649,18 +671,20 @@ function Dashboard({ exit }) {
       list.filter((s) => s.hasParent).length,
     ],
   ];
-  const visibleRows = list.filter(
+  const visibleRows = groupList.filter(
     (s) =>
-      (!level || type(s) === level) &&
       (!room || s.room === room) &&
       (!prio ||
         (prio === "Có ghi nhận PH"
           ? s.hasParent
-          : s.is_priority === (prio === "Ưu tiên"))) &&
+          : prio === noContact
+            ? !s.hasParent
+            : s.is_priority === (prio === "Ưu tiên"))) &&
       norm(s.name + " " + s.room).includes(norm(q.trim())),
   );
   function jump(page, stage = "", subset = "") {
     go(page);
+    G("");
     L(stage);
     P(subset);
     R("");
@@ -755,6 +779,11 @@ function Dashboard({ exit }) {
     }
     M("");
     B("Tất cả");
+    if (profile && semester && row.term !== semester) {
+      chooseTerm(row.term);
+      G("");
+      R("");
+    }
     if (profile && !original) {
       jump(1);
       visit(created);
@@ -814,6 +843,23 @@ function Dashboard({ exit }) {
               >
                 <RefreshCw />
               </button>
+              {!data.device && view < 2 && (
+                <>
+                  <Semester
+                    all
+                    value={semester}
+                    onChange={(v) => {
+                      chooseTerm(v);
+                      G("");
+                      R("");
+                    }}
+                  />
+                  <Export
+                    rows={view === 0 ? list : visibleRows}
+                    term={semester}
+                  />
+                </>
+              )}
               {view === 1 && manager && (
                 <button className="primary" onClick={() => M("new")}>
                   <Plus />
@@ -824,40 +870,17 @@ function Dashboard({ exit }) {
           </header>
         )}
         {!data.device && view === 2 ? (
-          <section className="panel">
-            <h3>
-              <Trash2 />
-              Đã xóa · {trash.length}
-            </h3>
-            <p>
-              Khôi phục học sinh sẽ đưa cả lịch sử đi kèm về danh sách. Những
-              ghi nhận đã xóa riêng vẫn ở trong Thùng rác.
-            </p>
-            {trash.length === 0 && (
-              <small>Không có mục nào cần khôi phục.</small>
-            )}
-            {trash.map(({ row, name, log }) => (
-              <article key={row.id} className="line">
-                <div>
-                  <b>{name}</b>
-                  {log && <p>{row.body}</p>}
-                  <small>
-                    {row.changed_at &&
-                      new Date(row.changed_at).toLocaleString("vi-VN", {
-                        timeZone: "Asia/Ho_Chi_Minh",
-                      })}
-                  </small>
-                </div>
-                <button
-                  disabled={saving || loading}
-                  onClick={() => archive(row, log, true)}
-                >
-                  <Undo2 />
-                  Khôi phục
-                </button>
-              </article>
-            ))}
-          </section>
+          <Trash
+            items={trash}
+            db={db}
+            archive={archive}
+            isAdmin={isAdmin}
+            uid={staff[0].user_id}
+            busy={loading || saving}
+            reload={load}
+            notify={notify}
+            setSaving={setSaving}
+          />
         ) : isAdmin && view === 3 ? (
           <React.Suspense fallback={<p>Đang mở danh sách tài khoản…</p>}>
             <Accounts db={db} />
@@ -935,6 +958,13 @@ function Dashboard({ exit }) {
                 );
               })}
             </div>
+            <ByGrade
+              list={list}
+              show={(g, p) => {
+                jump(1, "", p);
+                G(g);
+              }}
+            />
           </div>
         ) : (
           <section className="panel roster">
@@ -942,8 +972,15 @@ function Dashboard({ exit }) {
               <h3>
                 {level || "Tất cả học sinh"} · {visibleRows.length}
               </h3>
-              {(level || room || q || prio) && (
-                <button onClick={() => jump(1)}>Xóa bộ lọc</button>
+              {(semester || grade || level || room || q || prio) && (
+                <button
+                  onClick={() => {
+                    chooseTerm("");
+                    jump(1);
+                  }}
+                >
+                  Xóa bộ lọc
+                </button>
               )}
             </div>
             <div className="filters">
@@ -964,33 +1001,47 @@ function Dashboard({ exit }) {
                 value={level}
                 onChange={(e) => {
                   L(e.target.value);
+                  G("");
+                  R("");
+                }}
+              />
+              <Select
+                aria-label="Khối"
+                first="Tất cả khối"
+                items={[...new Set(stageList.map(gradeOf))].sort(
+                  (a, b) => a - b,
+                )}
+                value={grade}
+                onChange={(e) => {
+                  G(e.target.value);
                   R("");
                 }}
               />
               <Select
                 aria-label="Lớp"
                 first="Tất cả lớp"
-                items={[
-                  ...new Set(
-                    list
-                      .filter((s) => !level || type(s) === level)
-                      .map((s) => s.room),
-                  ),
-                ].sort((a, b) => a.localeCompare(b, "vi", { numeric: true }))}
+                items={[...new Set(groupList.map((s) => s.room))].sort((a, b) =>
+                  a.localeCompare(b, "vi", { numeric: true }),
+                )}
                 value={room}
                 onChange={(e) => R(e.target.value)}
               />
               <Select
                 aria-label="Lọc hồ sơ"
                 first="Tất cả hồ sơ"
-                items={["Ưu tiên", "Không ưu tiên", "Có ghi nhận PH"]}
+                items={[
+                  "Ưu tiên",
+                  "Không ưu tiên",
+                  "Có ghi nhận PH",
+                  noContact,
+                ]}
                 value={prio}
                 onChange={(e) => P(e.target.value)}
               />
             </div>
             <div className="row head">
               <span>Học sinh</span>
-              <span>Nội dung chính</span>
+              <span>Nội dung chính · GVCN</span>
               <span>Số ghi nhận</span>
             </div>
             {visibleRows.map((s) => (
@@ -1004,10 +1055,18 @@ function Dashboard({ exit }) {
                         <Flag /> Ưu tiên
                       </span>
                     )}
+                    <small>{terms[termKey(s.term)]}</small>
                   </div>
                 </div>
-                <span className="snippet">
-                  {s.logs[0]?.body || s.study || s.conduct || "—"}
+                <span className="remarks">
+                  <span>
+                    <b>Học tập</b>
+                    {s.study?.trim() || "—"}
+                  </span>
+                  <span>
+                    <b>Rèn luyện</b>
+                    {s.conduct?.trim() || "—"}
+                  </span>
                 </span>
                 <span className="note-count">{s.logs.length}</span>
                 <ChevronRight />
@@ -1021,6 +1080,7 @@ function Dashboard({ exit }) {
             <Entry
               db={db}
               initial={modal.category}
+              defaultTerm={semester}
               roles={modal === "edit" || modal.entry ? staff : roles}
               insert={insert}
               student={modal === "edit" ? null : student}
