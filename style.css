@@ -761,3 +761,24 @@ nav {
     padding: 20px;
   }
 }
+
+.sample-status {
+  border-radius: 12px;
+  background: #e0f4ed;
+  color: var(--sage);
+  padding: 8px 14px;
+  margin-bottom: 18px;
+}
+.sample-tools {
+  margin-top: 12px;
+}
+.sample-status button,
+.sample-tools button {
+  padding: 7px 10px;
+  font-size: 13px;
+}
+.shell h1,
+.shell article {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}

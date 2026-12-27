@@ -3,7 +3,7 @@
 React + Vite, Supabase Auth, PostgreSQL và Storage. Node 22.12+.
 Cloudflare Pages dùng npm run build và dist trên main.
 Cấu hình VITE_SUPABASE_URL và VITE_SUPABASE_PUBLISHABLE_KEY. Chỉ sử dụng khóa công khai.
-Bản mẫu nằm trong bộ nhớ. Dữ liệu nghiệp vụ phải ở Supabase, tránh lưu hồ sơ, tài liệu và bản xuất SQL trong kho Git.
+Dữ liệu mẫu được lưu cục bộ trên trình duyệt. Dữ liệu nghiệp vụ phải ở Supabase, tránh lưu hồ sơ, tài liệu và bản xuất SQL trong kho Git.
 
 ## Cài đặt lần đầu
 
@@ -52,6 +52,13 @@ Chạy sql/school_read.sql sau sql/directory.sql. Tất cả tài khoản nhân 
 
 ## Trang tổng quan
 
-Chạy sql/overview.sql sau khi cài các bảng. Khách mở trang chủ xem được số học sinh, số lớp và phân bố theo cấp học cùng công cụ tính ngày rà soát. Bảng care_overview chỉ chứa một dòng số liệu tổng hợp, tự cập nhật khi danh sách thay đổi. Ẩn phân bố khi một trong hai nhóm có dưới 5 học sinh. Không cấp quyền khách trên hồ sơ, danh sách tên, nhật ký hay tệp.
+Chạy sql/overview.sql sau khi cài các bảng. Khách mở /noi-bo xem được số học sinh, số lớp và phân bố theo cấp học cùng công cụ tính ngày rà soát. Bảng care_overview chỉ chứa một dòng số liệu tổng hợp, tự cập nhật khi danh sách thay đổi. Ẩn phân bố khi một trong hai nhóm có dưới 5 học sinh. Không cấp quyền khách trên hồ sơ, danh sách tên, nhật ký hay tệp.
 
 Nút Hồ sơ nội bộ mở phần xác thực khi cần truy cập dữ liệu cá nhân. Máy có phiên giáo viên còn hiệu lực mở thẳng danh sách sau khi kiểm tra quyền. Đăng xuất quay về tổng quan.
+
+
+## Bản mẫu không cần tài khoản
+
+Đường dẫn / mở danh sách mẫu, không khởi tạo kết nối Supabase. Chọn Thêm học sinh hoặc mở một học sinh để sửa, xóa, thêm ghi nhận và chỉnh sửa lịch sử. Xóa hồ sơ cũng xóa ghi nhận liên quan. Có thể hoàn tác thao tác gần nhất trước khi tải lại.
+
+Các thay đổi của bản mẫu được lưu trong localStorage tại fbn.sample.v1, chỉ dùng chung giữa các thẻ của cùng hồ sơ trình duyệt. Xóa dữ liệu trang sẽ làm mất thay đổi cục bộ. Không nhập thông tin thật. Nút Toàn trường dẫn đến /noi-bo để xem thống kê và truy cập khu vực riêng. Máy chủ cần phục vụ index.html cho /noi-bo theo cơ chế SPA.

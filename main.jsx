@@ -6,6 +6,9 @@ import {
   Users,
   CalendarDays,
   LogOut,
+  Pencil,
+  Trash2,
+  Undo2,
   ArrowRight,
   Plus,
   Search,
@@ -77,7 +80,11 @@ function syncPersonalSession(staff, verified) {
     }
   } catch {} // Storage may be unavailable on a restricted device.
 }
+// The public sample works entirely on this browser. Only the internal page
+// initializes a Supabase client.
+const internalPage = location.pathname.replace(/\/+$/, "") === "/noi-bo";
 const db =
+  internalPage &&
   /^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(url || "") &&
   key?.startsWith("sb_publishable_")
     ? createClient(url, key, {
@@ -153,6 +160,8 @@ const examples = samples.flatMap((s, i) =>
     day: date(j ? -i : -12),
     progress: j ? progress[i % 3] : null,
     priority: j ? priorities[(i + 1) % 3] : null,
+    subject: j ? null : "Trao đổi với gia đình",
+    outcome: j ? null : "Rà soát việc nộp bài vào cuối tuần.",
     body: j
       ? [
           "Đã nộp đủ bài 5 buổi liên tiếp.",
@@ -163,6 +172,41 @@ const examples = samples.flatMap((s, i) =>
     follow_up: j ? date(4 - i) : null,
   })),
 );
+const sampleKey = "fbn.sample.v1";
+function readSample() {
+  try {
+    const raw = localStorage.getItem(sampleKey);
+    if (raw) {
+      const { students, logs } = JSON.parse(raw);
+      if (
+        !Array.isArray(students) ||
+        !Array.isArray(logs) ||
+        !students.every(
+          (s) =>
+            typeof s?.name === "string" &&
+            typeof s.room === "string" &&
+            typeof s.id === "string",
+        ) ||
+        !logs.every(
+          (e) =>
+            typeof e?.body === "string" &&
+            typeof e.student_id === "string" &&
+            typeof e.day === "string",
+        )
+      )
+        throw Error();
+      return { students, logs, staff: demoStaff, raw };
+    }
+  } catch {
+    return {
+      students: samples,
+      logs: examples,
+      staff: demoStaff,
+      unavailable: true,
+    };
+  }
+  return { students: samples, logs: examples, staff: demoStaff, raw: null };
+}
 function summarize(s, events, days) {
   const logs = events
     .filter((e) => e.student_id === s.id)
@@ -445,9 +489,8 @@ function App() {
     return (
       <Dashboard
         key={user}
-        demo={user === "demo"}
+        demo={false}
         exit={async () => {
-          if (user === "demo") return set(null);
           err("");
           set(undefined);
           try {
@@ -460,7 +503,7 @@ function App() {
       />
     );
   return (
-    <Overview preview={() => set("demo")}>
+    <Overview preview={() => location.assign("/")}>
       <form className="login" onSubmit={login}>
         <ShieldCheck className="green" size={36} />
         <h2>Hồ sơ nội bộ</h2>
@@ -593,12 +636,12 @@ function ClassOverview({ staff, device, load, loading, view }) {
   );
 }
 function Dashboard({ demo, exit }) {
-  const [data, save] = state(
-      demo ? { students: samples, logs: examples, staff: demoStaff } : null,
-    ),
+  const [data, save] = state(() => (demo ? readSample() : null)),
     [error, err] = state(""),
     [loading, wait] = state(false);
-  const [view, go] = state(demo ? 0 : 1),
+  const [undo, setUndo] = state(null),
+    [message, notify] = state("");
+  const [view, go] = state(1),
     [level, L] = state(""),
     [room, R] = state(""),
     [prio, P] = state(""),
@@ -609,6 +652,71 @@ function Dashboard({ demo, exit }) {
     [sid, open] = state(null),
     [modal, M] = state(""),
     [tab, B] = state("Tất cả");
+  effect(() => {
+    if (!demo) return;
+    function refreshSample(e) {
+      if (e.key !== sampleKey && e.key !== null) return;
+      save(readSample());
+      setUndo(null);
+      M("");
+      open(null);
+      notify("Danh sách đã thay đổi ở một thẻ khác.");
+    }
+    window.addEventListener("storage", refreshSample);
+    return () => window.removeEventListener("storage", refreshSample);
+  }, [demo]);
+  function commitSample(students, logs, label, allowUndo = true) {
+    if (!demo) throw Error("Chỉ dùng cho bản mẫu.");
+    const next = { students, logs, staff: demoStaff };
+    if (data.unavailable) next.unavailable = true;
+    else {
+      if (localStorage.getItem(sampleKey) !== data.raw)
+        throw Error("Dữ liệu đã thay đổi. Hãy tải lại trang.");
+      next.raw = JSON.stringify({ students, logs });
+      localStorage.setItem(sampleKey, next.raw);
+    }
+    setUndo(allowUndo ? { students: data.students, logs: data.logs } : null);
+    save(next);
+    notify(label);
+  }
+  function removeSample(entry) {
+    if (!demo || !student) return;
+    const question = entry
+      ? "Xóa ghi nhận này?"
+      : "Xóa hồ sơ " +
+        student.name +
+        " cùng " +
+        student.logs.length +
+        " ghi nhận?";
+    if (!window.confirm(question)) return;
+    try {
+      if (entry)
+        commitSample(
+          students,
+          logs.filter((l) => l.id !== entry.id),
+          "Đã xóa ghi nhận.",
+        );
+      else {
+        commitSample(
+          students.filter((s) => s.id !== student.id),
+          logs.filter((l) => l.student_id !== student.id),
+          "Đã xóa hồ sơ và các ghi nhận liên quan.",
+        );
+        jump(1);
+      }
+    } catch {
+      notify("Không thể lưu. Hãy kiểm tra bộ nhớ và tải lại trang.");
+    }
+  }
+  function restoreSample() {
+    if (!undo || !demo) return;
+    try {
+      commitSample(undo.students, undo.logs, "Đã hoàn tác.", false);
+      if (sid && !undo.students.some((s) => s.id === sid)) jump(1);
+    } catch {
+      notify("Không thể hoàn tác. Hãy tải lại trang.");
+    }
+  }
   async function load() {
     if (demo) return;
     err("");
@@ -750,22 +858,44 @@ function Dashboard({ demo, exit }) {
     ["Lịch rà soát", CalendarDays],
     ...(isAdmin ? [["Tài khoản", ShieldCheck]] : []),
   ];
-  const roles = staff.filter((a) => !student || allowed(a, student));
+  const roles = demo
+    ? demoStaff
+        .filter((a) => a.duty !== "Admin")
+        .map((a) => ({
+          ...a,
+          scope: student
+            ? a.duty === "Khối trưởng"
+              ? String(parseInt(student.room))
+              : student.room
+            : a.scope,
+        }))
+    : staff.filter((a) => !student || allowed(a, student));
   const manager = !data.device && roles.some((a) => a.duty !== "GVBM");
   async function insert(row) {
     const add = modal === "new",
       table = add ? "students" : "log";
     if (demo) {
+      const profile = add || modal === "edit";
+      const original = modal === "edit" ? student : modal.entry;
       const copy = {
         ...row,
-        id: crypto.randomUUID(),
-        created_at: new Date().toISOString(),
+        id: original?.id ?? crypto.randomUUID(),
+        created_at: original?.created_at ?? new Date().toISOString(),
       };
-      save({
-        ...data,
-        [add ? "students" : "logs"]: [...data[add ? "students" : "logs"], copy],
-      });
-      if (add) visit(copy);
+      const items = profile ? students : logs;
+      const next = original
+        ? items.map((item) => (item.id === original.id ? copy : item))
+        : [...items, copy];
+      commitSample(
+        profile ? next : students,
+        profile ? logs : next,
+        (original ? "Đã cập nhật " : "Đã thêm ") +
+          (profile ? "hồ sơ." : "ghi nhận."),
+      );
+      if (profile) {
+        jump(1);
+        visit(copy);
+      }
     } else {
       const { error, data } = await db
         .from("care_" + table)
@@ -796,20 +926,54 @@ function Dashboard({ demo, exit }) {
           ))}
         </nav>
         <div className="account">
-          <b>{staff[0].staff_name}</b>
-          <small>{staff.map((a) => a.duty + " " + a.scope).join(" · ")}</small>
+          {demo ? (
+            <>
+              <b>Dữ liệu mẫu</b>
+              <small>Chỉ trên trình duyệt này</small>
+            </>
+          ) : (
+            <>
+              <b>{staff[0].staff_name}</b>
+              <small>
+                {staff.map((a) => a.duty + " " + a.scope).join(" · ")}
+              </small>
+            </>
+          )}
         </div>
-        <button onClick={exit}>
-          <LogOut />
-          {demo ? "Thoát mẫu" : "Đăng xuất"}
-        </button>
+        {demo ? (
+          <button onClick={() => location.assign("/noi-bo")}>
+            <School />
+            Toàn trường
+          </button>
+        ) : (
+          <button onClick={exit}>
+            <LogOut />
+            Đăng xuất
+          </button>
+        )}
       </aside>
       <main>
         {demo && (
-          <div className="notice">
-            Bản mẫu · Thay đổi chỉ lưu trong phiên này. Không nhập thông tin
-            thật.
-          </div>
+          <>
+            <div className="notice">
+              <b>Bản mẫu</b> ·{" "}
+              {data.unavailable
+                ? "Không truy cập được bộ nhớ. Thay đổi chỉ giữ đến khi đóng hoặc tải lại trang."
+                : "Thay đổi được lưu riêng trên trình duyệt này."}{" "}
+              Không nhập thông tin thật.
+            </div>
+            {message && (
+              <div className="line sample-status" role="status">
+                <span>{message}</span>
+                {undo && (
+                  <button onClick={restoreSample}>
+                    <Undo2 />
+                    Hoàn tác
+                  </button>
+                )}
+              </div>
+            )}
+          </>
         )}
         <header>
           <div>
@@ -820,6 +984,18 @@ function Dashboard({ demo, exit }) {
             <h1>{student ? student.name : nav[view]?.[0] || "Tổng quan"}</h1>
           </div>
           <div className="actions">
+            {demo && student && (
+              <>
+                <button onClick={() => M("edit")}>
+                  <Pencil />
+                  Sửa hồ sơ
+                </button>
+                <button className="red" onClick={() => removeSample(null)}>
+                  <Trash2 />
+                  Xóa học sinh
+                </button>
+              </>
+            )}
             {!demo && (
               <button title="Tải lại" onClick={load} disabled={loading}>
                 <RefreshCw />
@@ -861,6 +1037,8 @@ function Dashboard({ demo, exit }) {
         ) : student ? (
           <Profile
             {...{ student, days, tab, B, manager, demo }}
+            editEntry={(entry) => M({ entry })}
+            removeEntry={removeSample}
             readOnly={!roles.length}
             back={() => open(null)}
           />
@@ -907,6 +1085,11 @@ function Dashboard({ demo, exit }) {
               </>
             )}
             <section className="panel roster">
+              {demo && (
+                <small style={{ marginBottom: 12 }}>
+                  Chọn học sinh để sửa hồ sơ, xóa hoặc thêm ghi nhận.
+                </small>
+              )}
               <div className="line">
                 <h3>
                   {view === 0
@@ -1007,13 +1190,29 @@ function Dashboard({ demo, exit }) {
           </>
         )}
         {modal && roles.length > 0 && (
-          <Entry {...{ student, roles, demo, insert }} close={() => M("")} />
+          <Entry
+            {...{ roles, demo, insert }}
+            student={modal === "edit" ? null : student}
+            original={modal === "edit" ? student : modal.entry}
+            close={() => M("")}
+          />
         )}
       </main>
     </div>
   );
 }
-function Profile({ student: s, days, tab, B, manager, demo, back, readOnly }) {
+function Profile({
+  editEntry,
+  removeEntry,
+  student: s,
+  days,
+  tab,
+  B,
+  manager,
+  demo,
+  back,
+  readOnly,
+}) {
   const [msg, set] = state("");
   const tabs = [
     "Tất cả",
@@ -1150,6 +1349,18 @@ function Profile({ student: s, days, tab, B, manager, demo, back, readOnly }) {
               </p>
             )}
             {e.follow_up && <small>Hẹn rà soát · {fmt(e.follow_up)}</small>}
+            {demo && (
+              <div className="actions sample-tools">
+                <button onClick={() => editEntry(e)}>
+                  <Pencil />
+                  Sửa ghi nhận
+                </button>
+                <button className="red" onClick={() => removeEntry(e)}>
+                  <Trash2 />
+                  Xóa ghi nhận
+                </button>
+              </div>
+            )}
             {e.attachment && (
               <button onClick={() => download(e)}>
                 <Paperclip />
@@ -1162,10 +1373,12 @@ function Profile({ student: s, days, tab, B, manager, demo, back, readOnly }) {
     </>
   );
 }
-function Entry({ student, roles, demo, insert, close }) {
-  const [role, A] = state(roles[0].id),
-    [kind, K] = state(kinds[0]),
-    [day, Y] = state(date()),
+function Entry({ student, roles, demo, insert, close, original }) {
+  const [role, A] = state(
+      roles.find((a) => a.duty === original?.duty)?.id ?? roles[0].id,
+    ),
+    [kind, K] = state(original?.kind ?? kinds[0]),
+    [day, Y] = state(original?.day ?? date()),
     [busy, W] = state(false),
     [error, E] = state("");
   const chosen = roles.find((r) => r.id === role),
@@ -1188,7 +1401,7 @@ function Entry({ student, roles, demo, insert, close }) {
         if (
           !row.name ||
           !row.room ||
-          !roles.some((r) => r.duty !== "GVBM" && allowed(r, row))
+          (!demo && !roles.some((r) => r.duty !== "GVBM" && allowed(r, row)))
         )
           throw Error("Kiểm tra tên và lớp được phân công.");
       } else {
@@ -1201,7 +1414,7 @@ function Entry({ student, roles, demo, insert, close }) {
           kind,
           day,
         });
-        if (file?.size) {
+        if (!demo && file?.size) {
           if (
             file.size > 5242880 ||
             !["application/pdf", "image/jpeg", "image/png"].includes(file.type)
@@ -1242,7 +1455,15 @@ function Entry({ student, roles, demo, insert, close }) {
     >
       <form onSubmit={submit}>
         <div className="line">
-          <h2>{student ? "Ghi nhận mới" : "Thêm học sinh"}</h2>
+          <h2>
+            {original
+              ? student
+                ? "Sửa ghi nhận"
+                : "Sửa hồ sơ"
+              : student
+                ? "Ghi nhận mới"
+                : "Thêm học sinh"}
+          </h2>
           <button
             type="button"
             aria-label="Đóng"
@@ -1257,7 +1478,7 @@ function Entry({ student, roles, demo, insert, close }) {
           <>
             <label>
               Họ và tên
-              <input required name="name" />
+              <input required name="name" defaultValue={original?.name ?? ""} />
             </label>
             <div className="pair">
               <label>
@@ -1265,22 +1486,27 @@ function Entry({ student, roles, demo, insert, close }) {
                 <input
                   required
                   name="room"
+                  defaultValue={original?.room ?? ""}
                   placeholder="9A3"
                   pattern="([6-9]|1[012])[A-Za-z]+[0-9]+"
                 />
               </label>
               <label>
                 Giai đoạn
-                <input name="term" placeholder="Học kỳ I" />
+                <input
+                  name="term"
+                  defaultValue={original?.term ?? ""}
+                  placeholder="Học kỳ I"
+                />
               </label>
             </div>
             <label>
               Học tập
-              <textarea name="study" />
+              <textarea name="study" defaultValue={original?.study ?? ""} />
             </label>
             <label>
               Rèn luyện
-              <textarea name="conduct" />
+              <textarea name="conduct" defaultValue={original?.conduct ?? ""} />
             </label>
           </>
         ) : (
@@ -1329,6 +1555,7 @@ function Entry({ student, roles, demo, insert, close }) {
                 {ph ? "Hình thức và người tham gia" : "Môn học / nội dung"}
                 <input
                   name="subject"
+                  defaultValue={original?.subject ?? ""}
                   required={gv || ph}
                   placeholder={
                     ph ? "Gặp trực tiếp, bố học sinh…" : "Ví dụ Tin học"
@@ -1341,6 +1568,7 @@ function Entry({ student, roles, demo, insert, close }) {
                 Chuyển biến so với mục tiêu
                 <Select
                   name="progress"
+                  defaultValue={original?.progress ?? ""}
                   required
                   first="Chọn đánh giá"
                   items={progress}
@@ -1353,19 +1581,29 @@ function Entry({ student, roles, demo, insert, close }) {
                 : kind === "Đánh giá"
                   ? "Minh chứng cho đánh giá"
                   : "Nội dung ghi nhận"}
-              <textarea name="body" required rows="4" />
+              <textarea
+                name="body"
+                defaultValue={original?.body ?? ""}
+                required
+                rows="4"
+              />
             </label>
             {!gv && (
               <>
                 <label>
                   Kết quả / việc cần làm tiếp
-                  <textarea name="outcome" required={ph} />
+                  <textarea
+                    name="outcome"
+                    defaultValue={original?.outcome ?? ""}
+                    required={ph}
+                  />
                 </label>
                 <div className="pair">
                   <label>
                     Mức ưu tiên
                     <Select
                       name="priority"
+                      defaultValue={original?.priority ?? ""}
                       first="Giữ nguyên"
                       items={priorities}
                     />
@@ -1374,6 +1612,7 @@ function Entry({ student, roles, demo, insert, close }) {
                     Hẹn rà soát
                     <input
                       name="follow_up"
+                      defaultValue={original?.follow_up ?? ""}
                       required={kind === "Hẹn rà soát"}
                       min={day}
                       type="date"
@@ -1401,10 +1640,12 @@ function Entry({ student, roles, demo, insert, close }) {
         )}
         {error && <p role="alert">{error}</p>}
         <button className="primary" disabled={busy}>
-          {busy ? "Đang lưu…" : "Lưu vào hồ sơ"}
+          {busy ? "Đang lưu…" : original ? "Lưu thay đổi" : "Lưu vào hồ sơ"}
         </button>
       </form>
     </dialog>
   );
 }
-createRoot(document.getElementById("root")).render(<App />);
+createRoot(document.getElementById("root")).render(
+  internalPage ? <App /> : <Dashboard demo />,
+);
