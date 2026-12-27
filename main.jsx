@@ -1,4 +1,3 @@
-import Accounts from "./Accounts.jsx";
 import React, { useState as state, useEffect as effect } from "react";
 import { createRoot } from "react-dom/client";
 import { createClient } from "@supabase/supabase-js";
@@ -26,6 +25,7 @@ import {
   School,
 } from "lucide-react";
 import "./style.css";
+const Accounts = React.lazy(() => import("./Accounts.jsx"));
 const url = import.meta.env.VITE_SUPABASE_URL?.trim(),
   key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
 // Keep credentials in memory until the server confirms the personal browser.
@@ -200,6 +200,201 @@ function Brand() {
     </div>
   );
 }
+function Overview({ children, preview }) {
+  const modal = React.useRef(null);
+  const [internal, setInternal] = state(false);
+  effect(() => {
+    if (internal) modal.current.showModal();
+  }, [internal]);
+  const [totals, show] = state(null),
+    [loading, wait] = state(true),
+    [issue, err] = state(false),
+    [interval, choose] = state(14),
+    [start, changeStart] = state(date());
+  async function refresh() {
+    wait(true);
+    err(false);
+    try {
+      if (!db) throw Error();
+      const { data, error } = await db
+        .from("care_overview")
+        .select("students,classes,lower_students,upper_students")
+        .single();
+      if (error || !data) throw Error();
+      show(data);
+    } catch {
+      err(true);
+    } finally {
+      wait(false);
+    }
+  }
+  effect(() => {
+    refresh();
+  }, []);
+  const school = [
+    ["THCS", totals?.lower_students, School],
+    ["THPT", totals?.upper_students, GraduationCap],
+  ];
+  const review =
+    start && start <= "9998-12-31" && /^\d{4}-\d{2}-\d{2}$/.test(start)
+      ? new Date(Date.parse(start + "T00:00:00Z") + interval * 86400000)
+          .toISOString()
+          .slice(0, 10)
+      : null;
+  return (
+    <div className="overview">
+      <div className="topline">
+        <div className="line">
+          <Brand />
+          <button className="primary" onClick={() => setInternal(true)}>
+            <ShieldCheck /> Hồ sơ nội bộ
+          </button>
+        </div>
+      </div>
+      <main>
+        <header>
+          <div>
+            <div className="cap">FPT SCHOOLS · BẮC NINH</div>
+            <h1>Tổng quan toàn trường</h1>
+          </div>
+          <button
+            aria-label="Cập nhật số liệu"
+            title="Cập nhật số liệu"
+            disabled={loading}
+            onClick={refresh}
+          >
+            <RefreshCw /> {fmt(date())}
+          </button>
+        </header>
+        {issue && (
+          <p role="alert">
+            Chưa cập nhật được số liệu.{" "}
+            <button onClick={refresh}>Thử lại</button>
+          </p>
+        )}
+        <section className="totals" aria-busy={loading}>
+          <article className="schooltotal">
+            <h3>
+              <Users /> Học sinh cần lưu tâm
+            </h3>
+            <div>
+              <strong>{totals?.students ?? "—"}</strong> học sinh
+            </div>
+            <span>{totals?.classes ?? "—"} lớp có học sinh đang theo dõi</span>
+          </article>
+          {school.map(([name, n, Icon]) => (
+            <article key={name}>
+              <h3>
+                <Icon /> {name}
+              </h3>
+              <div>
+                <strong>{n ?? "—"}</strong> học sinh
+              </div>
+              {n != null && totals.students > 0 ? (
+                <div className="meter">
+                  <progress value={n} max={totals.students} aria-label={name} />
+                  <b>{Math.round((100 * n) / totals.students)}%</b>
+                </div>
+              ) : (
+                <small>
+                  {loading ? "Đang cập nhật…" : "Chưa có số liệu hiển thị"}
+                </small>
+              )}
+            </article>
+          ))}
+        </section>
+        <div className="workgrid">
+          <section className="panel">
+            <h2>Đồng hành cùng học sinh</h2>
+            {[
+              [
+                BookOpen,
+                "Học tập và rèn luyện",
+                "Ghi lại hành vi quan sát được, ngày ghi nhận và mục tiêu cụ thể.",
+              ],
+              [
+                MessagesSquare,
+                "Phối hợp với gia đình",
+                "Lưu nội dung trao đổi, biện pháp đã thống nhất và người phụ trách.",
+              ],
+              [
+                TrendingUp,
+                "Đánh giá tiến bộ",
+                "Đối chiếu với mục tiêu ban đầu và chọn bước hỗ trợ tiếp theo.",
+              ],
+            ].map(([Icon, title, body]) => (
+              <div className="step" key={title}>
+                <i>
+                  <Icon size={21} />
+                </i>
+                <div>
+                  <b>{title}</b>
+                  <p>{body}</p>
+                </div>
+              </div>
+            ))}
+            <button onClick={preview}>
+              Xem thử với dữ liệu mẫu <ArrowRight />
+            </button>
+          </section>
+          <section className="panel">
+            <h2>Tính ngày rà soát</h2>
+            <label>
+              Ngày bắt đầu
+              <input
+                type="date"
+                value={start}
+                max="9998-12-31"
+                onChange={(e) => changeStart(e.target.value)}
+              />
+            </label>
+            <div className="actions" aria-label="Thời gian theo dõi">
+              {[7, 14, 30].map((d) => (
+                <button
+                  key={d}
+                  aria-pressed={d === interval}
+                  className={d === interval ? "selected" : ""}
+                  onClick={() => choose(d)}
+                >
+                  {d} ngày
+                </button>
+              ))}
+            </div>
+            <div className="reviewdate" role="status">
+              <CalendarDays />
+              <div>
+                <small>Ngày rà soát dự kiến</small>
+                <b>{review ? fmt(review) : "Chọn ngày bắt đầu"}</b>
+              </div>
+            </div>
+            <small>
+              Để đặt lịch hoặc ghi nhận cho từng học sinh, hãy mở hồ sơ nội bộ.
+            </small>
+            <button className="primary" onClick={() => setInternal(true)}>
+              Mở hồ sơ nội bộ <ArrowRight />
+            </button>
+          </section>
+        </div>
+      </main>
+      {internal && (
+        <dialog
+          ref={modal}
+          onClose={() => setInternal(false)}
+          aria-label="Hồ sơ nội bộ"
+        >
+          <button
+            className="close-internal"
+            aria-label="Đóng"
+            onClick={() => modal.current.close()}
+          >
+            <X />
+          </button>
+          {children}
+        </dialog>
+      )}
+    </div>
+  );
+}
 function App() {
   const [user, set] = state(db ? undefined : null),
     [error, err] = state(""),
@@ -253,6 +448,7 @@ function App() {
         demo={user === "demo"}
         exit={async () => {
           if (user === "demo") return set(null);
+          err("");
           set(undefined);
           try {
             await db.auth.signOut({ scope: "local" });
@@ -264,29 +460,10 @@ function App() {
       />
     );
   return (
-    <div className="welcome">
-      <section>
-        <Brand />
-        <div className="hero">
-          <div className="cap">FPT SCHOOLS · BẮC NINH</div>
-          <h1>
-            Đồng hành cùng
-            <br />
-            học sinh<span>.</span>
-          </h1>
-          <p>
-            Ghi nhận từng thay đổi nhỏ để cùng gia đình hỗ trợ các em kịp thời.
-          </p>
-          <div className="paths">
-            <BookOpen /> Học tập <TrendingUp /> Rèn luyện <MessagesSquare /> Gia
-            đình
-          </div>
-        </div>
-        <small>FBN Care &nbsp; / &nbsp; Dành cho cán bộ và giáo viên</small>
-      </section>
-      <form className="login panel" onSubmit={login}>
+    <Overview preview={() => set("demo")}>
+      <form className="login" onSubmit={login}>
         <ShieldCheck className="green" size={36} />
-        <h2>Truy cập FBN Care</h2>
+        <h2>Hồ sơ nội bộ</h2>
         <p>
           Đăng nhập bằng tài khoản của trường. Trên máy cá nhân đã được duyệt,
           lần sau thầy cô sẽ vào thẳng danh sách học sinh.
@@ -326,11 +503,8 @@ function App() {
         <button className="primary" disabled={!db || busy}>
           Đăng nhập <ArrowRight />
         </button>
-        <button type="button" onClick={() => set("demo")}>
-          Xem thử với dữ liệu mẫu
-        </button>
       </form>
-    </div>
+    </Overview>
   );
 }
 function Select({ items, first, ...props }) {
@@ -676,7 +850,9 @@ function Dashboard({ demo, exit }) {
           </div>
         </header>
         {isAdmin && view === 3 ? (
-          <Accounts db={db} />
+          <React.Suspense fallback={<p>Đang mở danh sách tài khoản…</p>}>
+            <Accounts db={db} />
+          </React.Suspense>
         ) : data.device ? (
           <ClassOverview
             {...{ staff, load, loading, view }}

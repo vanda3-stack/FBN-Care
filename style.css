@@ -36,7 +36,6 @@ header,
 .tabs,
 .actions,
 .person,
-.paths,
 .filters,
 .search,
 h3 {
@@ -123,48 +122,11 @@ small,
   letter-spacing: -0.6px;
   white-space: nowrap;
 }
-.brand span,
-.hero span {
+.brand span {
   color: var(--orange);
 }
-.welcome {
-  min-height: 100dvh;
-  padding: 6% 9%;
-  display: grid;
-  grid-template-columns: 1fr minmax(350px, 425px);
-  gap: 6%;
-  background:
-    radial-gradient(ellipse at 0 100%, #c4e4dc, transparent 53%),
-    radial-gradient(ellipse at 100% 0, #ffead7, transparent 52%), #f6fafb;
-}
-.welcome section {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 50px;
-}
-.hero h1 {
-  font-size: clamp(40px, 5.2vw, 78px);
-  letter-spacing: -2px;
-  line-height: 1.1;
-  margin: 22px 0;
-}
-.hero p {
-  max-width: 460px;
-  font-size: 19px;
-}
-.paths {
-  margin-top: 38px;
-  flex-wrap: wrap;
-  font-weight: 600;
-  font-size: 14px;
-}
-.paths svg,
 .green {
   color: var(--sage);
-}
-.paths svg:not(:first-child) {
-  margin-left: 14px;
 }
 .panel,
 dialog {
@@ -495,17 +457,6 @@ dialog::backdrop {
   .row > span:nth-child(5) {
     display: none;
   }
-  .welcome {
-    display: block;
-    padding: 32px 6%;
-  }
-  .welcome section {
-    gap: 24px;
-  }
-  .welcome section small,
-  .paths {
-    display: none;
-  }
   .login {
     max-width: 510px;
     margin: auto;
@@ -587,13 +538,6 @@ dialog::backdrop {
   .info article {
     margin-top: 10px;
   }
-  .hero h1 {
-    font-size: 36px;
-    margin: 8px 0;
-  }
-  .hero p {
-    font-size: 15px;
-  }
   .line h2 {
     font-size: 21px;
   }
@@ -617,5 +561,203 @@ nav {
   }
   .row:disabled span {
     grid-column: 1/-1 !important;
+  }
+}
+
+.overview .topline {
+  background: white;
+  border-bottom: 1px solid var(--line);
+}
+.overview .topline .line,
+.overview main {
+  max-width: 1184px;
+  margin: auto;
+  padding: 18px 32px;
+}
+.overview main {
+  padding-block: 44px;
+}
+.overview .totals,
+.overview .workgrid {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 1fr;
+  gap: 20px;
+}
+.overview .totals article {
+  min-width: 0;
+  padding: 24px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+}
+.overview .totals .schooltotal {
+  color: white;
+  background:
+    radial-gradient(
+      circle at 105% 115%,
+      #ffffff12 0 28%,
+      transparent 28% 35%,
+      #ffffff0c 35% 42%,
+      transparent 42%
+    ),
+    linear-gradient(115deg, #155849, #1d786b);
+}
+.overview h3 svg {
+  width: 23px;
+  height: 23px;
+}
+.overview .totals strong {
+  font-size: 42px;
+  letter-spacing: -1px;
+  margin-right: 5px;
+}
+.overview .totals article > div:first-of-type {
+  margin-block: 8px;
+}
+.schooltotal span {
+  font-size: 14px;
+  color: #d6f7ef;
+}
+.meter,
+.step,
+.reviewdate {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.meter {
+  font-size: 14px;
+  white-space: nowrap;
+}
+.meter progress {
+  width: 0;
+  flex: 1;
+  min-width: 0;
+  height: 10px;
+  border: none;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #edf2f6;
+  accent-color: #187562;
+}
+.meter progress::-webkit-progress-bar {
+  background: #edf2f6;
+}
+.meter progress::-webkit-progress-value {
+  background: #187562;
+  border-radius: 10px;
+}
+.totals article:last-child progress::-webkit-progress-value {
+  background: #ef792e;
+}
+.overview .workgrid {
+  grid-template-columns: 1.4fr 1fr;
+  margin-top: 22px;
+}
+.overview .workgrid section {
+  margin: 0;
+  padding: 26px;
+}
+.overview h2 {
+  font-size: 22px;
+}
+.step {
+  margin-block: 21px;
+  align-items: flex-start;
+}
+.step p {
+  font-size: 14px;
+  margin: 3px 0 0;
+}
+.step:nth-child(3) i {
+  background: #fff0de;
+  color: #a94c11;
+}
+.step:nth-child(4) i {
+  background: #e4f3ed;
+  color: var(--sage);
+}
+.overview .workgrid label {
+  display: grid;
+  gap: 6px;
+  margin: 18px 0 12px;
+  font-size: 14px;
+}
+.overview .workgrid .actions button {
+  flex: 1;
+  padding: 9px 6px;
+}
+.overview .workgrid .primary {
+  margin-top: 16px;
+  width: 100%;
+}
+.reviewdate {
+  background: #eff7f4;
+  color: var(--sage);
+  border-radius: 12px;
+  padding: 14px;
+  margin: 18px 0 12px;
+}
+.reviewdate b {
+  font-size: 20px;
+}
+.overview dialog {
+  max-width: 460px;
+  padding: 0;
+}
+.overview .close-internal {
+  position: absolute;
+  right: 18px;
+  top: 18px;
+}
+.overview .login {
+  padding: 28px;
+}
+@media (max-width: 800px) {
+  .overview .topline .line,
+  .overview main {
+    padding: 16px;
+  }
+  .overview .totals {
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .schooltotal {
+    grid-column: 1/-1;
+  }
+  .overview .workgrid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .overview .workgrid section,
+  .overview .totals article {
+    padding: 16px;
+  }
+  .overview .totals strong {
+    font-size: 32px;
+  }
+  .overview .brand img {
+    width: 52px;
+  }
+  .overview .brand b {
+    font-size: 18px;
+  }
+  .overview .topline button {
+    font-size: 13px;
+    gap: 6px;
+    padding: 10px;
+  }
+  .overview header {
+    margin: 8px 0 16px;
+  }
+  .overview .meter {
+    gap: 6px;
+  }
+  .overview .meter progress {
+    min-width: 0;
+  }
+  .overview .login {
+    padding: 20px;
   }
 }

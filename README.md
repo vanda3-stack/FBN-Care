@@ -49,3 +49,9 @@ Xóa tài khoản thu hồi phiên, xóa phân công và danh tính đăng nhậ
 ## Đọc hồ sơ toàn trường
 
 Chạy sql/school_read.sql sau sql/directory.sql. Tất cả tài khoản nhân viên đang hoạt động trên trình duyệt đã duyệt được xem thông tin học sinh, toàn bộ nội dung đã nhập từ bảng nguồn (kể cả trao đổi PH trong bảng), ghi nhận học tập, rèn luyện và đánh giá không kèm tệp. Ghi nhật ký, biện pháp, trao đổi PH mới và tài liệu riêng vẫn theo phân công. Không dùng dữ liệu mẫu để kiểm tra quyền thực tế.
+
+## Trang tổng quan
+
+Chạy sql/overview.sql sau khi cài các bảng. Khách mở trang chủ xem được số học sinh, số lớp và phân bố theo cấp học cùng công cụ tính ngày rà soát. Bảng care_overview chỉ chứa một dòng số liệu tổng hợp, tự cập nhật khi danh sách thay đổi. Ẩn phân bố khi một trong hai nhóm có dưới 5 học sinh. Không cấp quyền khách trên hồ sơ, danh sách tên, nhật ký hay tệp.
+
+Nút Hồ sơ nội bộ mở phần xác thực khi cần truy cập dữ liệu cá nhân. Máy có phiên giáo viên còn hiệu lực mở thẳng danh sách sau khi kiểm tra quyền. Đăng xuất quay về tổng quan.

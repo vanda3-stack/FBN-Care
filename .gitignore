@@ -9,3 +9,5 @@ dist/
 !sql/directory.sql
 !sql/accounts.sql
 !sql/school_read.sql
+
+!sql/overview.sql
