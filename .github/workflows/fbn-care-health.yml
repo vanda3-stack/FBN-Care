@@ -1,0 +1,87 @@
+name: FBN Care - Daily health check
+
+on:
+  schedule:
+    # 06:17, 14:17 and 22:17 in Vietnam (UTC+7).
+    - cron: '17 7,15,23 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/fbn-care-health.yml']
+
+permissions: {}
+
+concurrency:
+  group: fbn-care-public-health
+  cancel-in-progress: false
+
+jobs:
+  overview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - name: Prepare browser driver
+        run: |
+          python3 -m venv "$RUNNER_TEMP/check"
+          "$RUNNER_TEMP/check/bin/python" -m pip install --disable-pip-version-check --quiet playwright==1.58.0
+      - name: Verify public report without a staff login
+        run: |
+          "$RUNNER_TEMP/check/bin/python" - <<'PY'
+          import sys
+          import time
+          from urllib.parse import urlsplit
+          from playwright.sync_api import sync_playwright
+
+          SITE = "https://fbn-care.pages.dev/"
+          FIELDS = ("classes", "students", "notes")
+
+          def overview(response):
+              url = urlsplit(response.url)
+              return (url.scheme == "https" and url.hostname == "rcvadheggvnzqdrwvzpg.supabase.co"
+                      and url.path == "/rest/v1/care_overview" and response.request.method == "GET")
+
+          def check(browser):
+              context = browser.new_context(service_workers="block")
+              try:
+                  page = context.new_page()
+                  page.set_default_timeout(20000)
+                  with page.expect_response(overview) as pending:
+                      site = page.goto(SITE, wait_until="domcontentloaded")
+                      if not site or not site.ok:
+                          raise RuntimeError("website")
+                  response = pending.value
+                  if not response.ok:
+                      raise RuntimeError("database")
+                  row = response.json()
+                  for i, key in enumerate(FIELDS, start=2):
+                      value = row[key]
+                      # The public report intentionally hides small groups.
+                      if value is not None and (type(value) is not int or value < 0):
+                          raise RuntimeError("invalid aggregate")
+                      expected = "—" if value is None else str(value)
+                      cell = page.locator(f"table.report tfoot td:nth-child({i})")
+                      page.wait_for_function(
+                          "([selector, text]) => document.querySelector(selector)?.textContent.trim() === text",
+                          arg=[f"table.report tfoot td:nth-child({i})", expected])
+                      if not cell.is_visible() or page.get_by_role("alert").count():
+                          raise RuntimeError("report")
+              finally:
+                  context.close()
+
+          with sync_playwright() as pw:
+              browser = pw.chromium.launch(channel="chrome", headless=True)
+              try:
+                  for attempt in range(3):
+                      try:
+                          check(browser)
+                          print("FBN Care OK: public page, Supabase query and rendered report verified.")
+                          break
+                      except Exception as exc:
+                          # Never print response bodies, keys, screenshots or browser traces.
+                          print(f"Attempt {attempt+1} failed ({type(exc).__name__}).", flush=True)
+                          if attempt == 2:
+                              sys.exit("FBN Care: unable to verify the public overview after three attempts.")
+                          time.sleep(12)
+              finally:
+                  browser.close()
+          PY
