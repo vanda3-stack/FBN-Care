@@ -547,3 +547,58 @@ body:has(.case-editor[open]) {
     max-height: min(91dvh, calc(100dvh - 46px));
   }
 }
+
+.case .quick-heading {
+  margin: 20px 0 10px;
+}
+.case .quick {
+  margin-top: 0;
+}
+.summary-text > div:only-child {
+  grid-column: 1/-1;
+}
+.case-editor .edit-body .priority-choice {
+  align-self: end;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  min-height: 43px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #f5f8fb;
+  border: 1px solid var(--line);
+}
+.case-editor .edit-body .priority-choice input {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  accent-color: #ae411c;
+  flex-shrink: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.priority-choice:has(:checked) {
+  color: #963d1a;
+  background: #fff1e9 !important;
+  border-color: #f7c5a7 !important;
+}
+.case-editor .edit-body .priority-help {
+  font-size: 13px;
+  line-height: 1.45;
+  margin-top: -6px;
+}
+.case-editor .edit-body textarea[rows="2"] {
+  min-height: 68px;
+}
+.case-editor .edit-body textarea[rows="3"] {
+  min-height: 88px;
+}
+.case-editor .edit-body textarea[rows="5"] {
+  min-height: 132px;
+}
+@media (max-width: 660px) {
+  .case-editor .edit-body .priority-choice {
+    margin-top: 10px;
+  }
+}

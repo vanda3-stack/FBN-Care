@@ -4,37 +4,24 @@ import { createClient } from "@supabase/supabase-js";
 import {
   LayoutDashboard,
   Users,
-  CalendarDays,
   LogOut,
-  Pencil,
   Trash2,
   Undo2,
   ArrowRight,
   Plus,
   Search,
-  Clock,
   ChevronRight,
   X,
   ShieldCheck,
   RefreshCw,
   GraduationCap,
-  TrendingUp,
   Flag,
+  MessagesSquare,
   Eye,
   LogIn,
   School,
 } from "lucide-react";
-import {
-  date,
-  fmt,
-  norm,
-  type,
-  levels,
-  priorities,
-  progress,
-  allowed,
-  categoryOf,
-} from "./care.js";
+import { date, fmt, norm, type, levels, allowed, categoryOf } from "./care.js";
 import "./style.css";
 const Profile = React.lazy(() =>
   import("./Student.jsx").then((module) => ({ default: module.Profile })),
@@ -109,7 +96,7 @@ const db =
         },
       })
     : null;
-function summarize(s, events, days) {
+function summarize(s, events) {
   const logs = events
     .filter((e) => e.student_id === s.id)
     .sort(
@@ -117,25 +104,7 @@ function summarize(s, events, days) {
         (b.day || "").localeCompare(a.day || "") ||
         (b.created_at || "").localeCompare(a.created_at || ""),
     );
-  const recent = logs.filter((e) => e.day >= date(1 - days) && e.day <= date());
-  const rating = recent.find((e) => e.progress),
-    prior = logs.find(
-      (e) =>
-        e.progress && e.day < date(1 - days) && e.day >= date(1 - 2 * days),
-    );
-  const due = logs.find((e) => e.follow_up || e.kind === "Đánh giá")?.follow_up;
-  return {
-    ...s,
-    logs,
-    recent,
-    rating,
-    prior,
-    due,
-    over: due && due <= date(),
-    priority: logs.find((e) => e.priority)?.priority,
-    teacher: logs.find((e) => e.duty === "GVCN" && categoryOf(e) === "GVCN")
-      ?.writer,
-  };
+  return { ...s, logs, hasParent: logs.some((e) => categoryOf(e) === "PH") };
 }
 function Brand() {
   return (
@@ -155,9 +124,7 @@ function Overview({ children }) {
   }, [internal]);
   const [totals, show] = state(null),
     [loading, wait] = state(true),
-    [issue, err] = state(false),
-    [interval, choose] = state(14),
-    [start, changeStart] = state(date());
+    [issue, err] = state(false);
   async function refresh() {
     wait(true);
     err(false);
@@ -193,12 +160,6 @@ function Overview({ children }) {
     ["THCS", totals?.lower_students, School],
     ["THPT", totals?.upper_students, GraduationCap],
   ];
-  const review =
-    start && start <= "9998-12-31" && /^\d{4}-\d{2}-\d{2}$/.test(start)
-      ? new Date(Date.parse(start + "T00:00:00Z") + interval * 86400000)
-          .toISOString()
-          .slice(0, 10)
-      : null;
   return (
     <div className="overview">
       <div className="topline">
@@ -319,41 +280,6 @@ function Overview({ children }) {
             <button className="primary" onClick={() => setInternal(true)}>
               Mở danh sách học sinh <ArrowRight />
             </button>
-          </section>
-          <section className="panel">
-            <h2>Tính ngày rà soát</h2>
-            <label>
-              Ngày bắt đầu
-              <input
-                type="date"
-                value={start}
-                max="9998-12-31"
-                onChange={(e) => changeStart(e.target.value)}
-              />
-            </label>
-            <div className="actions" aria-label="Thời gian theo dõi">
-              {[7, 14, 30].map((d) => (
-                <button
-                  key={d}
-                  aria-pressed={d === interval}
-                  className={d === interval ? "selected" : ""}
-                  onClick={() => choose(d)}
-                >
-                  {d} ngày
-                </button>
-              ))}
-            </div>
-            <div className="reviewdate" role="status">
-              <CalendarDays />
-              <div>
-                <small>Ngày rà soát dự kiến</small>
-                <b>{review ? fmt(review) : "Chọn ngày bắt đầu"}</b>
-              </div>
-            </div>
-            <small>
-              Đây là ngày dự kiến. Để lưu lịch hẹn, hãy chọn học sinh sau khi
-              đăng nhập.
-            </small>
           </section>
         </div>
       </main>
@@ -547,12 +473,7 @@ function ClassOverview({ staff, device, load, loading, view }) {
       </section>
       <section className="panel">
         <h3>
-          <ShieldCheck />{" "}
-          {view === 2
-            ? "Lịch rà soát"
-            : view === 1
-              ? "Hồ sơ học sinh"
-              : "Quyền xem hồ sơ"}
+          <ShieldCheck /> {view === 1 ? "Hồ sơ học sinh" : "Quyền xem hồ sơ"}
         </h3>
         <p>
           {staff.some((a) => a.duty === "Admin")
@@ -587,10 +508,7 @@ function Dashboard({ exit }) {
     [level, L] = state(""),
     [room, R] = state(""),
     [prio, P] = state(""),
-    [teacher, T] = state(""),
     [q, Q] = state(""),
-    [filter, F] = state(0),
-    [days, D] = state(14),
     [sid, open] = state(null),
     [modal, M] = state(""),
     [tab, B] = state("Tất cả");
@@ -713,39 +631,42 @@ function Dashboard({ exit }) {
   ];
 
   const list = students
-    .map((s) => summarize(s, logs, days))
+    .map((s) => summarize(s, logs))
     .sort(
       (a, b) =>
-        (a.due || "z").localeCompare(b.due || "z") ||
-        a.room.localeCompare(b.room, "vi", { numeric: true }),
+        Number(b.is_priority) - Number(a.is_priority) ||
+        a.room.localeCompare(b.room, "vi", { numeric: true }) ||
+        a.name.localeCompare(b.name, "vi"),
     );
   const student = list.find((s) => s.id === sid);
   const stats = [
-    ["Tổng học sinh", Users, (s) => true],
-    ["Ưu tiên cao", Flag, (s) => s.priority === "Cao"],
-    ["Có tiến bộ", TrendingUp, (s) => s.rating?.progress === "Tiến bộ"],
-    ["Đến hạn rà soát", Clock, (s) => s.over],
+    ["Tổng học sinh", Users, "", list.length],
+    ["Ưu tiên", Flag, "Ưu tiên", list.filter((s) => s.is_priority).length],
+    [
+      "Có ghi nhận PH",
+      MessagesSquare,
+      "Có ghi nhận PH",
+      list.filter((s) => s.hasParent).length,
+    ],
   ];
-  const shown = list.filter(
+  const visibleRows = list.filter(
     (s) =>
       (!level || type(s) === level) &&
       (!room || s.room === room) &&
-      (!teacher || s.teacher === teacher) &&
-      (!prio || s.priority === prio) &&
-      norm(s.name + " " + s.room).includes(norm(q.trim())) &&
-      stats[filter][2](s) &&
-      (view !== 2 || s.due),
+      (!prio ||
+        (prio === "Có ghi nhận PH"
+          ? s.hasParent
+          : s.is_priority === (prio === "Ưu tiên"))) &&
+      norm(s.name + " " + s.room).includes(norm(q.trim())),
   );
-  const visibleRows = shown.slice(0, view === 0 ? 6 : undefined);
-  function jump(page, stage = "", f = 0) {
+  function jump(page, stage = "", subset = "") {
     go(page);
     L(stage);
-    F(f);
+    P(subset);
     R("");
-    P("");
-    T("");
     Q("");
     open(null);
+    notify("");
   }
   function visit(s) {
     if (!student) listPosition.current = window.scrollY;
@@ -758,7 +679,6 @@ function Dashboard({ exit }) {
   const nav = [
     ["Tổng quan", LayoutDashboard],
     ["Học sinh", Users],
-    ["Lịch rà soát", CalendarDays],
     ...(!data.device && staff.some((a) => a.duty !== "GVBM" || a.school_editor)
       ? [["Thùng rác", Trash2]]
       : []),
@@ -894,20 +814,7 @@ function Dashboard({ exit }) {
               >
                 <RefreshCw />
               </button>
-              {!data.device && view < 3 && (
-                <select
-                  aria-label="Kỳ đánh giá"
-                  value={days}
-                  onChange={(e) => D(+e.target.value)}
-                >
-                  {[7, 14, 30].map((n) => (
-                    <option key={n} value={n}>
-                      {n} ngày qua
-                    </option>
-                  ))}
-                </select>
-              )}
-              {view < 3 && manager && (
+              {view === 1 && manager && (
                 <button className="primary" onClick={() => M("new")}>
                   <Plus />
                   Thêm học sinh
@@ -916,7 +823,7 @@ function Dashboard({ exit }) {
             </div>
           </header>
         )}
-        {!data.device && view === 3 ? (
+        {!data.device && view === 2 ? (
           <section className="panel">
             <h3>
               <Trash2 />
@@ -951,7 +858,7 @@ function Dashboard({ exit }) {
               </article>
             ))}
           </section>
-        ) : isAdmin && view === 4 ? (
+        ) : isAdmin && view === 3 ? (
           <React.Suspense fallback={<p>Đang mở danh sách tài khoản…</p>}>
             <Accounts db={db} />
           </React.Suspense>
@@ -974,10 +881,9 @@ function Dashboard({ exit }) {
                 student.logs.reduce((t, e) => t + e.revision, 0)
               }
               db={db}
-              daysChanged={D}
               reload={load}
               busy={loading || saving}
-              {...{ student, days, tab, B, manager }}
+              {...{ student, tab, B, manager }}
               addEntry={(category) => M({ category })}
               editProfile={() => M("edit")}
               removeProfile={() => archive(student, false)}
@@ -994,153 +900,121 @@ function Dashboard({ exit }) {
               }}
             />
           </React.Suspense>
-        ) : (
-          <>
-            {view === 0 && (
-              <>
-                <div className="stats">
-                  {stats.map(([name, Icon, fn], i) => (
-                    <button key={name} onClick={() => jump(1, "", i)}>
-                      <i>
-                        <Icon />
-                      </i>
-                      <div>
-                        <small>{name}</small>
-                        <strong>{list.filter(fn).length}</strong>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-                <p className="hint">
-                  Chọn tên học sinh để mở hồ sơ và xem dữ liệu từ bảng nguồn. Kỳ{" "}
-                  {days} ngày áp dụng cho đánh giá tiến bộ.
-                </p>
-                <div className="levels">
-                  {levels.map((lv, i) => {
-                    const group = list.filter((s) => type(s) === lv),
-                      Icon = i ? GraduationCap : School;
-                    return (
-                      <button key={lv} onClick={() => jump(1, lv)}>
-                        <div>
-                          <Icon size={30} />
-                          <h2>{lv}</h2>
-                          <span>
-                            {group.length} học sinh ·{" "}
-                            {new Set(group.map((s) => s.room)).size} lớp
-                          </span>
-                        </div>
-                        <ArrowRight />
-                      </button>
-                    );
-                  })}
-                </div>
-              </>
-            )}
-            <section className="panel roster">
-              {manager && (
-                <small style={{ marginBottom: 12 }}>
-                  Chọn học sinh để sửa hồ sơ hoặc thêm ghi nhận. Dữ liệu được
-                  lưu chung cho toàn trường.
-                </small>
-              )}
-              <div className="line">
-                <h3>
-                  {view === 0
-                    ? "Học sinh cần lưu tâm"
-                    : view === 2
-                      ? "Lịch hẹn đang mở"
-                      : filter
-                        ? stats[filter][0]
-                        : level || "Tất cả học sinh"}{" "}
-                  · {shown.length}
-                </h3>
-                {view === 0 ? (
-                  <button onClick={() => jump(1)}>
-                    Xem tất cả <ArrowRight />
-                  </button>
-                ) : (
-                  <button onClick={() => jump(view)}>Xóa bộ lọc</button>
-                )}
-              </div>
-              <div className="filters">
-                <label className="search">
-                  <Search />
-                  <input
-                    placeholder="Tìm tên, lớp…"
-                    value={q}
-                    onChange={(e) => Q(e.target.value)}
-                  />
-                </label>
-                <Select
-                  first="Hai cấp học"
-                  items={levels}
-                  value={level}
-                  onChange={(e) => {
-                    L(e.target.value);
-                    R("");
-                  }}
-                />
-                <Select
-                  first="Tất cả lớp"
-                  items={[
-                    ...new Set(
-                      list
-                        .filter((s) => !level || type(s) === level)
-                        .map((s) => s.room),
-                    ),
-                  ]}
-                  value={room}
-                  onChange={(e) => R(e.target.value)}
-                />
-                <Select
-                  first="GVCN đã ghi nhận"
-                  items={[
-                    ...new Set(list.map((s) => s.teacher).filter(Boolean)),
-                  ]}
-                  value={teacher}
-                  onChange={(e) => T(e.target.value)}
-                />
-                <Select
-                  first="Ưu tiên"
-                  items={priorities}
-                  value={prio}
-                  onChange={(e) => P(e.target.value)}
-                />
-              </div>
-              <div className="row head">
-                <span>Học sinh</span>
-                <span>Ưu tiên</span>
-                <span>Đánh giá</span>
-                <span>Hẹn rà soát</span>
-                <span>Cập nhật</span>
-              </div>
-              {visibleRows.map((s) => (
-                <button className="row" key={s.id} onClick={() => visit(s)}>
-                  <div className="person">
-                    <i>{s.room}</i>
-                    <div>
-                      {s.name}
-                      <small>{s.teacher || type(s)}</small>
-                    </div>
+        ) : view === 0 ? (
+          <div className="summary-dashboard">
+            <div className="stats">
+              {stats.map(([name, Icon, subset, total]) => (
+                <button key={name} onClick={() => jump(1, "", subset)}>
+                  <i>
+                    <Icon />
+                  </i>
+                  <div>
+                    <small>{name}</small>
+                    <strong>{total}</strong>
                   </div>
-                  <span className={s.priority === "Cao" ? "red" : ""}>
-                    {s.priority ? "Ưu tiên " + s.priority : "Chưa phân loại"}
-                  </span>
-                  <span
-                    className={"tag t" + progress.indexOf(s.rating?.progress)}
-                  >
-                    {s.rating?.progress || "Chưa đánh giá"}
-                  </span>
-                  <span className={s.over ? "red" : ""}>
-                    {s.due ? fmt(s.due) : "Chưa hẹn"}
-                  </span>
-                  <span>{s.logs[0]?.day ? fmt(s.logs[0].day) : "—"}</span>
                   <ChevronRight />
                 </button>
               ))}
-              {!shown.length && <p>Không có hồ sơ phù hợp.</p>}
-            </section>
-          </>
+            </div>
+            <div className="levels">
+              {levels.map((lv, i) => {
+                const group = list.filter((s) => type(s) === lv),
+                  Icon = i ? GraduationCap : School;
+                return (
+                  <button key={lv} onClick={() => jump(1, lv)}>
+                    <div>
+                      <Icon size={30} />
+                      <h2>{lv}</h2>
+                      <span>
+                        {group.length} học sinh ·{" "}
+                        {new Set(group.map((s) => s.room)).size} lớp
+                      </span>
+                    </div>
+                    <ArrowRight />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          <section className="panel roster">
+            <div className="line">
+              <h3>
+                {level || "Tất cả học sinh"} · {visibleRows.length}
+              </h3>
+              {(level || room || q || prio) && (
+                <button onClick={() => jump(1)}>Xóa bộ lọc</button>
+              )}
+            </div>
+            <div className="filters">
+              <label className="search">
+                <Search />
+                <input
+                  type="search"
+                  aria-label="Tìm học sinh"
+                  placeholder="Tìm tên, lớp…"
+                  value={q}
+                  onChange={(e) => Q(e.target.value)}
+                />
+              </label>
+              <Select
+                aria-label="Cấp học"
+                first="Hai cấp học"
+                items={levels}
+                value={level}
+                onChange={(e) => {
+                  L(e.target.value);
+                  R("");
+                }}
+              />
+              <Select
+                aria-label="Lớp"
+                first="Tất cả lớp"
+                items={[
+                  ...new Set(
+                    list
+                      .filter((s) => !level || type(s) === level)
+                      .map((s) => s.room),
+                  ),
+                ].sort((a, b) => a.localeCompare(b, "vi", { numeric: true }))}
+                value={room}
+                onChange={(e) => R(e.target.value)}
+              />
+              <Select
+                aria-label="Lọc hồ sơ"
+                first="Tất cả hồ sơ"
+                items={["Ưu tiên", "Không ưu tiên", "Có ghi nhận PH"]}
+                value={prio}
+                onChange={(e) => P(e.target.value)}
+              />
+            </div>
+            <div className="row head">
+              <span>Học sinh</span>
+              <span>Nội dung chính</span>
+              <span>Số ghi nhận</span>
+            </div>
+            {visibleRows.map((s) => (
+              <button className="row" key={s.id} onClick={() => visit(s)}>
+                <div className="person">
+                  <i>{s.room}</i>
+                  <div>
+                    {s.name}
+                    {s.is_priority && (
+                      <span className="priority-label">
+                        <Flag /> Ưu tiên
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <span className="snippet">
+                  {s.logs[0]?.body || s.study || s.conduct || "—"}
+                </span>
+                <span className="note-count">{s.logs.length}</span>
+                <ChevronRight />
+              </button>
+            ))}
+            {!visibleRows.length && <p>Không có hồ sơ phù hợp.</p>}
+          </section>
         )}
         {modal && (roles.length > 0 || manager) && (
           <React.Suspense fallback={<p>Đang mở biểu mẫu…</p>}>

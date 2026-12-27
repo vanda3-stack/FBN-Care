@@ -12,17 +12,6 @@ export const norm = (t) =>
     .replaceAll("đ", "d");
 export const type = (s) => (parseInt(s.room) < 10 ? "THCS" : "THPT");
 export const levels = ["THCS", "THPT"];
-export const kinds = [
-  "Học tập",
-  "Rèn luyện",
-  "Trao đổi PH",
-  "Biện pháp",
-  "Đánh giá",
-  "Hẹn rà soát",
-  "Thông tin khác",
-];
-export const progress = ["Tiến bộ", "Ổn định", "Cần hỗ trợ thêm"];
-export const priorities = ["Cao", "Vừa", "Thấp"];
 export const allowed = (a, s) =>
   a.school_editor ||
   a.duty === "Admin" ||

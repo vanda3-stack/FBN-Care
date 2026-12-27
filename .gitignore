@@ -17,3 +17,4 @@ dist/
 !sql/student_notes.sql
 !sql/direct_staff.sql
 !sql/login_mode.sql
+!sql/student_priority.sql
