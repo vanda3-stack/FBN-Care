@@ -32,6 +32,7 @@ Thứ tự chạy các tệp SQL
 7. `record_edits.sql`
 8. `teacher_access.sql`
 9. `summary_counts.sql`
+10. `student_notes.sql`
 
 Tệp `teacher_access.sql` cấp quyền chỉnh sửa toàn trường cho các phân công giáo viên hiện có và đặt giá trị mặc định của `school_editor` thành true cho phân công mới. Kiểm tra danh sách người dùng trước khi áp dụng. Mỗi người có thể có nhiều phân công GVCN, GVBM, CTHĐ theo lớp và Khối trưởng theo khối. Khi thêm ghi nhận, chọn đúng vai trò.
 
@@ -43,7 +44,18 @@ Tệp `teacher_access.sql` cấp quyền chỉnh sửa toàn trường cho các 
 - Ghi nhớ trên máy cá nhân lưu phiên Supabase sau khi thiết bị được duyệt. Máy chưa duyệt hoặc bỏ chọn Ghi nhớ chỉ dùng phiên trong bộ nhớ. Đăng xuất để xóa phiên đã lưu. Khi phiên hết hiệu lực cần đăng nhập lại. Website không lưu mật khẩu hoặc hồ sơ vào localStorage.
 - Admin có thể thêm, sửa, khóa, mở khóa và xóa tài khoản giáo viên. Sau khi mở khóa cần duyệt lại thiết bị. Xóa tài khoản thu hồi phiên, xóa phân công và danh tính đăng nhập, giữ bản ghi vô hiệu hóa để bảo toàn lịch sử. Kiểm tra lại `care_ops.manage_accounts` khi thay đổi cấu trúc Supabase Auth.
 
-## Sử dụng
+## Hồ sơ học sinh
+
+Chọn học sinh từ danh sách. Dùng mũi tên để chuyển hồ sơ trong nhóm đang xem. Bốn nút thêm nhanh mở mẫu tương ứng, còn các nút kèm số đếm bên dưới lọc lịch sử. Có thể tìm không dấu theo nội dung, tên người ghi, ngày hoặc môn. Các bản nhập cũ đồng thời xuất hiện trong bộ lọc Bảng nguồn nên không cộng số đếm các nhóm.
+
+- GVCN dùng cho nhận xét chung và theo dõi học tập, rèn luyện.
+- GVBM yêu cầu chọn môn học. Chọn Môn khác để tự nhập tên môn.
+- CTHS dùng cho sự việc, biện pháp và kế hoạch theo dõi.
+- Trao đổi với PH lưu từng lần làm việc, ngày, hình thức, người tham gia, phương án nhà trường, phản hồi, việc đã thống nhất, người phụ trách và ngày hẹn. Chọn tệp khi tạo ghi nhận mới.
+
+Nhóm ghi nhận độc lập với vai trò đăng nhập. Tác giả và phân công được kiểm tra tại cơ sở dữ liệu. Khi cần so sánh tiến bộ, trong GVCN, GVBM hoặc CTHS chọn Loại nội dung → Đánh giá. Các nút +7, +14 và +30 ngày tính từ hôm nay.
+
+## Lưu dữ liệu
 
 - Học sinh → chọn lớp và học sinh → Ghi nhận. Dòng nhật ký lưu theo ngày sự việc, thời điểm nhập và người thực hiện. Người có quyền chỉnh sửa có thể cập nhật nội dung hoặc chuyển ghi nhận vào Thùng rác.
 - Trao đổi PH lưu hình thức, người tham gia, nội dung, bước tiếp theo và một tệp PDF/JPG/PNG tới 5 MB. Tệp nằm trong care-private. Sao lưu cả tệp và DB theo quy trình của trường.
@@ -52,6 +64,6 @@ Tệp `teacher_access.sql` cấp quyền chỉnh sửa toàn trường cho các 
 
 ## Sửa và khôi phục
 
-Mở một học sinh rồi chọn Sửa hồ sơ hoặc Xóa học sinh. Từng ghi nhận cũng có nút sửa và xóa. Sau khi nhấn Lưu thay đổi, website đọc lại dữ liệu từ máy chủ. Khi một người khác đã lưu trước, tải lại để xem phiên bản mới nhất trước khi sửa. Ngày và tác giả của ghi nhận gốc được giữ nguyên.
+Mở một học sinh rồi chọn Sửa hồ sơ hoặc Xóa học sinh. Từng ghi nhận cũng có nút sửa và xóa. Sau khi nhấn Lưu thay đổi, website đọc lại dữ liệu từ máy chủ. Khi một người khác đã lưu trước, tải lại để xem phiên bản mới nhất trước khi sửa. Tác giả của ghi nhận gốc được giữ nguyên. Có thể bổ sung ngày theo tài liệu thực tế. Trường ngày của bản nhập cũ mặc định để trống nếu thiếu thông tin.
 
 Thùng rác cho phép khôi phục học sinh cùng lịch sử hoặc khôi phục từng ghi nhận đã xóa riêng. Website không xóa vĩnh viễn hồ sơ. Các thay đổi chỉ lưu trong Supabase và không ghi ngược về Google Sheets.

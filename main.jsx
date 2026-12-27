@@ -15,10 +15,7 @@ import {
   Clock,
   ChevronRight,
   X,
-  History,
   ShieldCheck,
-  ArrowLeft,
-  Paperclip,
   RefreshCw,
   GraduationCap,
   TrendingUp,
@@ -27,7 +24,24 @@ import {
   LogIn,
   School,
 } from "lucide-react";
+import {
+  date,
+  fmt,
+  norm,
+  type,
+  levels,
+  priorities,
+  progress,
+  allowed,
+  categoryOf,
+} from "./care.js";
 import "./style.css";
+const Profile = React.lazy(() =>
+  import("./Student.jsx").then((module) => ({ default: module.Profile })),
+);
+const Entry = React.lazy(() =>
+  import("./Student.jsx").then((module) => ({ default: module.Entry })),
+);
 const Accounts = React.lazy(() => import("./Accounts.jsx"));
 const url = import.meta.env.VITE_SUPABASE_URL?.trim(),
   key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
@@ -95,35 +109,6 @@ const db =
         },
       })
     : null;
-const date = (offset = 0) =>
-  new Date(Date.now() + 25200000 + offset * 86400000)
-    .toISOString()
-    .slice(0, 10);
-const fmt = (d) => (d ? d.split("-").reverse().join("/") : "Chưa ghi ngày");
-const norm = (t) =>
-  t
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replaceAll("đ", "d");
-const type = (s) => (parseInt(s.room) < 10 ? "THCS" : "THPT");
-const levels = ["THCS", "THPT"];
-const kinds = [
-  "Học tập",
-  "Rèn luyện",
-  "Trao đổi PH",
-  "Biện pháp",
-  "Đánh giá",
-  "Hẹn rà soát",
-  "Thông tin khác",
-];
-const progress = ["Tiến bộ", "Ổn định", "Cần hỗ trợ thêm"];
-const priorities = ["Cao", "Vừa", "Thấp"];
-const allowed = (a, s) =>
-  a.school_editor ||
-  a.duty === "Admin" ||
-  a.scope === s.room ||
-  (a.duty === "Khối trưởng" && a.scope === String(parseInt(s.room)));
 function summarize(s, events, days) {
   const logs = events
     .filter((e) => e.student_id === s.id)
@@ -148,7 +133,8 @@ function summarize(s, events, days) {
     due,
     over: due && due <= date(),
     priority: logs.find((e) => e.priority)?.priority,
-    teacher: logs.find((e) => e.duty === "GVCN")?.writer,
+    teacher: logs.find((e) => e.duty === "GVCN" && categoryOf(e) === "GVCN")
+      ?.writer,
   };
 }
 function Brand() {
@@ -591,6 +577,7 @@ function ClassOverview({ staff, device, load, loading, view }) {
   );
 }
 function Dashboard({ exit }) {
+  const listPosition = React.useRef(0);
   const [data, save] = state(null),
     [error, err] = state(""),
     [loading, wait] = state(false);
@@ -746,6 +733,7 @@ function Dashboard({ exit }) {
       stats[filter][2](s) &&
       (view !== 2 || s.due),
   );
+  const visibleRows = shown.slice(0, view === 0 ? 6 : undefined);
   function jump(page, stage = "", f = 0) {
     go(page);
     L(stage);
@@ -757,6 +745,8 @@ function Dashboard({ exit }) {
     open(null);
   }
   function visit(s) {
+    if (!student) listPosition.current = window.scrollY;
+    notify("");
     open(s.id);
     B("Tất cả");
     window.scrollTo(0, 0);
@@ -808,7 +798,10 @@ function Dashboard({ exit }) {
       await updateRecord(log ? "log" : "students", record, {
         archived: !restore,
       });
-      if (!restore && !log) jump(1);
+      if (!restore && !log) {
+        open(null);
+        B("Tất cả");
+      }
       await load();
       notify(
         restore
@@ -839,9 +832,10 @@ function Dashboard({ exit }) {
     }
     M("");
     B("Tất cả");
-    if (profile) {
+    if (profile && !original) {
       jump(1);
-      visit(original || created);
+      visit(created);
+      listPosition.current = 0;
     }
     await load();
     notify(
@@ -855,7 +849,7 @@ function Dashboard({ exit }) {
         <nav>
           {nav.map(([name, Icon], i) => (
             <button
-              className={view === i ? "selected" : ""}
+              className={(student ? 1 : view) === i ? "selected" : ""}
               key={i}
               onClick={() => jump(i)}
             >
@@ -883,58 +877,42 @@ function Dashboard({ exit }) {
             </button>
           </div>
         )}
-        <header>
-          <div>
-            <div className="cap">
-              FBN CARE &nbsp; / &nbsp;{" "}
-              {student ? "HỒ SƠ HỌC SINH" : fmt(date())}
+        {!student && (
+          <header>
+            <div>
+              <div className="cap">FBN CARE &nbsp; / &nbsp;{fmt(date())}</div>
+              <h1>{nav[view]?.[0] || "Tổng quan"}</h1>
             </div>
-            <h1>{student ? student.name : nav[view]?.[0] || "Tổng quan"}</h1>
-          </div>
-          <div className="actions">
-            {canEdit(student) && (
-              <>
-                <button onClick={() => M("edit")}>
-                  <Pencil />
-                  Sửa hồ sơ
-                </button>
-                <button
-                  className="red"
-                  disabled={saving || loading}
-                  onClick={() => archive(student, false)}
-                >
-                  <Trash2 />
-                  Xóa học sinh
-                </button>
-              </>
-            )}
-            <button title="Tải lại" onClick={load} disabled={loading || saving}>
-              <RefreshCw />
-            </button>
-            {!data.device && view < 3 && (
-              <select
-                aria-label="Kỳ đánh giá"
-                value={days}
-                onChange={(e) => D(+e.target.value)}
-              >
-                {[7, 14, 30].map((n) => (
-                  <option key={n} value={n}>
-                    {n} ngày qua
-                  </option>
-                ))}
-              </select>
-            )}
-            {view < 3 && (student ? roles.length > 0 : manager) && (
+            <div className="actions">
               <button
-                className="primary"
-                onClick={() => M(student ? "log" : "new")}
+                title="Tải lại"
+                onClick={load}
+                disabled={loading || saving}
               >
-                <Plus />
-                {student ? "Ghi nhận" : "Thêm học sinh"}
+                <RefreshCw />
               </button>
-            )}
-          </div>
-        </header>
+              {!data.device && view < 3 && (
+                <select
+                  aria-label="Kỳ đánh giá"
+                  value={days}
+                  onChange={(e) => D(+e.target.value)}
+                >
+                  {[7, 14, 30].map((n) => (
+                    <option key={n} value={n}>
+                      {n} ngày qua
+                    </option>
+                  ))}
+                </select>
+              )}
+              {view < 3 && manager && (
+                <button className="primary" onClick={() => M("new")}>
+                  <Plus />
+                  Thêm học sinh
+                </button>
+              )}
+            </div>
+          </header>
+        )}
         {!data.device && view === 3 ? (
           <section className="panel">
             <h3>
@@ -980,13 +958,39 @@ function Dashboard({ exit }) {
             device={data.device}
           />
         ) : student ? (
-          <Profile
-            {...{ student, days, tab, B, manager }}
-            editEntry={(entry) => M({ entry })}
-            removeEntry={(entry) => archive(entry, true)}
-            readOnly={!roles.length && !manager}
-            back={() => open(null)}
-          />
+          <React.Suspense fallback={<p>Đang mở hồ sơ…</p>}>
+            <Profile
+              position={visibleRows.findIndex((s) => s.id === student.id)}
+              count={visibleRows.length}
+              navigate={(index) => visit(visibleRows[index])}
+              key={
+                student.id +
+                "-" +
+                student.logs.length +
+                "-" +
+                student.logs.reduce((t, e) => t + e.revision, 0)
+              }
+              db={db}
+              daysChanged={D}
+              reload={load}
+              busy={loading || saving}
+              {...{ student, days, tab, B, manager }}
+              addEntry={(category) => M({ category })}
+              editProfile={() => M("edit")}
+              removeProfile={() => archive(student, false)}
+              canEdit={canEdit(student)}
+              editEntry={(entry) => M({ entry })}
+              removeEntry={(entry) => archive(entry, true)}
+              readOnly={!roles.length && !manager}
+              back={() => {
+                open(null);
+                notify("");
+                requestAnimationFrame(() =>
+                  window.scrollTo(0, listPosition.current),
+                );
+              }}
+            />
+          </React.Suspense>
         ) : (
           <>
             {view === 0 && (
@@ -1107,7 +1111,7 @@ function Dashboard({ exit }) {
                 <span>Hẹn rà soát</span>
                 <span>Cập nhật</span>
               </div>
-              {shown.slice(0, view === 0 ? 6 : undefined).map((s) => (
+              {visibleRows.map((s) => (
                 <button className="row" key={s.id} onClick={() => visit(s)}>
                   <div className="person">
                     <i>{s.room}</i>
@@ -1136,479 +1140,20 @@ function Dashboard({ exit }) {
           </>
         )}
         {modal && (roles.length > 0 || manager) && (
-          <Entry
-            roles={modal === "edit" || modal.entry ? staff : roles}
-            insert={insert}
-            student={modal === "edit" ? null : student}
-            original={modal === "edit" ? student : modal.entry}
-            close={() => M("")}
-          />
+          <React.Suspense fallback={<p>Đang mở biểu mẫu…</p>}>
+            <Entry
+              db={db}
+              initial={modal.category}
+              roles={modal === "edit" || modal.entry ? staff : roles}
+              insert={insert}
+              student={modal === "edit" ? null : student}
+              original={modal === "edit" ? student : modal.entry}
+              close={() => M("")}
+            />
+          </React.Suspense>
         )}
       </main>
     </div>
-  );
-}
-function Profile({
-  editEntry,
-  removeEntry,
-  student: s,
-  days,
-  tab,
-  B,
-  manager,
-  back,
-  readOnly,
-}) {
-  const [msg, set] = state("");
-  const tabs = [
-    "Tất cả",
-    "GVCN",
-    "GVBM",
-    "CTHĐ",
-    "Khối trưởng",
-    "Đánh giá",
-    ...(manager || s.logs.some((e) => e.kind === "Trao đổi PH")
-      ? ["Trao đổi PH"]
-      : []),
-    ...(manager ? ["Biện pháp"] : []),
-    ...(s.source_key || s.logs.some((e) => e.source_key) ? ["Bảng nguồn"] : []),
-  ];
-  const logs = s.logs.filter((e) =>
-    tab === "Bảng nguồn"
-      ? !!e.source_key
-      : tab === "Tất cả" || e.kind === tab || e.duty === tab,
-  );
-  async function download(e) {
-    const { data, error } = await db.storage
-      .from("care-private")
-      .download(e.attachment);
-    if (error) return set("Không thể tải tài liệu. Kiểm tra quyền đọc.");
-    const a = document.createElement("a");
-    a.download = e.filename;
-    a.href = URL.createObjectURL(data);
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-  }
-  return (
-    <>
-      <button onClick={back}>
-        <ArrowLeft /> Quay lại
-      </button>
-      {readOnly && (
-        <p className="notice" style={{ marginTop: 16 }}>
-          Chỉ xem · Thầy cô có thể đọc dữ liệu của học sinh này. Ghi nhận mới do
-          giáo viên phụ trách thực hiện.
-        </p>
-      )}
-      <section className="panel info">
-        {s.source_key && <small>Bảng nguồn · {s.source_key}</small>}
-        <h3>
-          {s.room} · {type(s)} {s.term && " · " + s.term}
-        </h3>
-        <p>
-          {s.teacher
-            ? "GVCN ghi nhận gần nhất · " + s.teacher
-            : "Chưa có ghi nhận GVCN"}{" "}
-          · {s.priority ? "Ưu tiên " + s.priority : "Chưa phân loại"} ·{" "}
-          {s.due ? "Hẹn " + fmt(s.due) : "Chưa hẹn"}
-        </p>
-        <div className="pair">
-          {[
-            ["Học tập", s.study],
-            ["Rèn luyện", s.conduct],
-          ].map(([t, v]) => (
-            <div key={t}>
-              <b>{t}</b>
-              <p>{v || "Chưa có thông tin"}</p>
-            </div>
-          ))}
-        </div>
-        <div className="pair">
-          {[s.prior, s.rating].map((r, i) => (
-            <article key={i}>
-              <small>
-                {i ? "Kỳ này" : "Kỳ trước"} · {fmt(date(1 - (2 - i) * days))} –{" "}
-                {fmt(date((i - 1) * days))}
-              </small>
-              <h3>{r?.progress || "Chưa đánh giá"}</h3>
-              {r && (
-                <p>
-                  {fmt(r.day)} · {r.body}
-                </p>
-              )}
-            </article>
-          ))}
-        </div>
-      </section>
-      <section className="panel">
-        <h3>
-          <History /> Lịch sử đồng hành
-        </h3>
-        <div className="tabs">
-          {tabs.map((t) => (
-            <button
-              key={t}
-              onClick={() => B(t)}
-              className={t === tab ? "selected" : ""}
-            >
-              {t}
-            </button>
-          ))}
-        </div>
-        {msg && <p role="alert">{msg}</p>}
-        {!logs.length && (
-          <p>
-            {tab === "Bảng nguồn"
-              ? "Thông tin học tập và rèn luyện nằm ở đầu hồ sơ. Bảng nguồn không có ghi chú bổ sung."
-              : "Chưa có ghi nhận."}
-          </p>
-        )}
-        {logs.map((e) => (
-          <article key={e.id}>
-            <small>
-              {fmt(e.day)} · {e.writer}{" "}
-              {e.source_key ? "· " + e.source_key : "· " + e.duty}{" "}
-              {e.created_at &&
-                !e.source_key &&
-                " · Lưu lúc " +
-                  new Date(e.created_at).toLocaleString("vi-VN", {
-                    timeZone: "Asia/Ho_Chi_Minh",
-                  })}
-            </small>
-            <b>
-              {[
-                e.kind,
-                e.subject,
-                e.progress,
-                e.priority && "Ưu tiên " + e.priority,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </b>
-            <p>{e.body}</p>
-            {e.outcome && (
-              <p>
-                <b>Thống nhất / bước tiếp theo</b>
-                <br />
-                {e.outcome}
-              </p>
-            )}
-            {e.follow_up && <small>Hẹn rà soát · {fmt(e.follow_up)}</small>}
-            {manager && (
-              <div className="actions record-tools">
-                <button onClick={() => editEntry(e)}>
-                  <Pencil />
-                  Sửa ghi nhận
-                </button>
-                <button className="red" onClick={() => removeEntry(e)}>
-                  <Trash2 />
-                  Xóa ghi nhận
-                </button>
-              </div>
-            )}
-            {e.attachment && (
-              <button onClick={() => download(e)}>
-                <Paperclip />
-                {e.filename}
-              </button>
-            )}
-          </article>
-        ))}
-      </section>
-    </>
-  );
-}
-function Entry({ student, roles, insert, close, original }) {
-  const [role, A] = state(
-      roles.find((a) => a.duty === original?.duty)?.id ?? roles[0].id,
-    ),
-    [kind, K] = state(original?.kind ?? kinds[0]),
-    [day, Y] = state(original?.day ?? date()),
-    [busy, W] = state(false),
-    [error, E] = state("");
-  const chosen = roles.find((r) => r.id === role),
-    gv =
-      !chosen.school_editor &&
-      !roles.some((a) => a.school_editor || a.duty === "Admin") &&
-      (original?.duty || chosen.duty) === "GVBM",
-    ph = kind === "Trao đổi PH";
-  async function submit(e) {
-    e.preventDefault();
-    if (busy) return;
-    const form = Object.fromEntries(new FormData(e.currentTarget));
-    W(true);
-    E("");
-    try {
-      const file = form.file;
-      delete form.file;
-      const row = Object.fromEntries(
-        Object.entries(form).map(([k, v]) => [k, v.trim() || null]),
-      );
-      if (!student) {
-        row.room = row.room?.toUpperCase();
-        if (
-          !row.name ||
-          !row.room ||
-          !roles.some(
-            (r) => r.school_editor || (r.duty !== "GVBM" && allowed(r, row)),
-          )
-        )
-          throw Error("Kiểm tra tên và lớp được phân công.");
-      } else {
-        if (!row.body || (gv && !row.subject))
-          throw Error("Điền đủ nội dung và môn phụ trách.");
-        if (!original)
-          Object.assign(row, {
-            student_id: student.id,
-            duty: chosen.duty,
-            writer: chosen.staff_name,
-            kind,
-            day,
-          });
-        if (!original && file?.size) {
-          if (
-            file.size > 5242880 ||
-            !["application/pdf", "image/jpeg", "image/png"].includes(file.type)
-          )
-            throw Error("Chọn PDF, JPG hoặc PNG tối đa 5 MB.");
-          const path =
-            student.id + "/" + chosen.user_id + "/" + crypto.randomUUID();
-          const { error } = await db.storage
-            .from("care-private")
-            .upload(path, file, { upsert: false });
-          if (error)
-            throw Error(
-              "Tải tài liệu thất bại. Kiểm tra kho lưu trữ riêng tư.",
-            );
-          row.attachment = path;
-          row.filename = file.name;
-        }
-      }
-      await insert(row);
-    } catch (ex) {
-      E(
-        ex.code
-          ? "Không lưu được. Kiểm tra quyền, ngày và nội dung."
-          : ex.message,
-      );
-      W(false);
-    }
-  }
-  return (
-    <dialog
-      ref={(d) => {
-        if (d && !d.open) d.showModal();
-      }}
-      onCancel={(e) => {
-        e.preventDefault();
-        if (!busy) close();
-      }}
-    >
-      <form onSubmit={submit}>
-        <div className="line">
-          <h2>
-            {original
-              ? student
-                ? "Sửa ghi nhận"
-                : "Sửa hồ sơ"
-              : student
-                ? "Ghi nhận mới"
-                : "Thêm học sinh"}
-          </h2>
-          <button
-            type="button"
-            aria-label="Đóng"
-            disabled={busy}
-            onClick={close}
-          >
-            <X />
-          </button>
-        </div>
-        {original && (
-          <small>
-            Thay đổi sẽ được lưu trực tiếp trên hệ thống của trường.
-          </small>
-        )}
-        {!student ? (
-          <>
-            <label>
-              Họ và tên
-              <input required name="name" defaultValue={original?.name ?? ""} />
-            </label>
-            <div className="pair">
-              <label>
-                Lớp
-                <input
-                  required
-                  name="room"
-                  defaultValue={original?.room ?? ""}
-                  placeholder="9A3"
-                  pattern="([6-9]|1[012])[A-Za-z]+[0-9]+"
-                />
-              </label>
-              <label>
-                Giai đoạn
-                <input
-                  name="term"
-                  defaultValue={original?.term ?? ""}
-                  placeholder="Học kỳ I"
-                />
-              </label>
-            </div>
-            <label>
-              Học tập
-              <textarea name="study" defaultValue={original?.study ?? ""} />
-            </label>
-            <label>
-              Rèn luyện
-              <textarea name="conduct" defaultValue={original?.conduct ?? ""} />
-            </label>
-          </>
-        ) : (
-          <>
-            <p>
-              {student.name} · {student.room}
-            </p>
-            {original ? (
-              <div className="notice">
-                {original.kind} · {original.writer} · {fmt(original.day)}
-                {original.filename && " · " + original.filename}
-              </div>
-            ) : (
-              <>
-                <div className="pair">
-                  <label>
-                    Vai trò
-                    <select
-                      value={role}
-                      onChange={(e) => {
-                        A(e.target.value);
-                        K(kinds[0]);
-                      }}
-                    >
-                      {roles.map((a) => (
-                        <option key={a.id} value={a.id}>
-                          {a.duty}
-                          {a.scope === "*" ? "" : " · " + a.scope}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    Ngày ghi nhận
-                    <input
-                      type="date"
-                      required
-                      max={date()}
-                      value={day}
-                      onChange={(e) => Y(e.target.value)}
-                    />
-                  </label>
-                </div>
-                <label>
-                  Loại ghi nhận
-                  <Select
-                    value={kind}
-                    items={gv ? kinds.slice(0, 2) : kinds}
-                    onChange={(e) => K(e.target.value)}
-                  />
-                </label>
-              </>
-            )}
-            {(ph || original?.subject || kinds.slice(0, 2).includes(kind)) && (
-              <label key={kind}>
-                {ph ? "Hình thức và người tham gia" : "Môn học / nội dung"}
-                <input
-                  name="subject"
-                  defaultValue={original?.subject ?? ""}
-                  required={gv || (ph && !original)}
-                  placeholder={
-                    ph ? "Gặp trực tiếp, bố học sinh…" : "Ví dụ Tin học"
-                  }
-                />
-              </label>
-            )}
-            {kind === "Đánh giá" && (
-              <label>
-                Chuyển biến so với mục tiêu
-                <Select
-                  name="progress"
-                  defaultValue={original?.progress ?? ""}
-                  required
-                  first="Chọn đánh giá"
-                  items={progress}
-                />
-              </label>
-            )}
-            <label>
-              {ph
-                ? "Nội dung trao đổi"
-                : kind === "Đánh giá"
-                  ? "Minh chứng cho đánh giá"
-                  : "Nội dung ghi nhận"}
-              <textarea
-                name="body"
-                defaultValue={original?.body ?? ""}
-                required
-                rows="4"
-              />
-            </label>
-            {!gv && (
-              <>
-                <label>
-                  Kết quả / việc cần làm tiếp
-                  <textarea
-                    name="outcome"
-                    defaultValue={original?.outcome ?? ""}
-                    required={ph && !original}
-                  />
-                </label>
-                <div className="pair">
-                  <label>
-                    Mức ưu tiên
-                    <Select
-                      name="priority"
-                      defaultValue={original?.priority ?? ""}
-                      first="Giữ nguyên"
-                      items={priorities}
-                    />
-                  </label>
-                  <label>
-                    Hẹn rà soát
-                    <input
-                      name="follow_up"
-                      defaultValue={original?.follow_up ?? ""}
-                      required={kind === "Hẹn rà soát"}
-                      min={original ? original.day || undefined : day}
-                      type="date"
-                    />
-                  </label>
-                </div>
-                {kind === "Đánh giá" && (
-                  <small>
-                    Đánh giá này khép lại lịch hẹn cũ nếu không chọn ngày mới.
-                  </small>
-                )}
-                {ph && !original && (
-                  <label>
-                    Biên bản, cam kết · PDF, JPG, PNG ≤ 5 MB
-                    <input
-                      type="file"
-                      name="file"
-                      accept="image/png,image/jpeg,application/pdf"
-                    />
-                  </label>
-                )}
-              </>
-            )}
-          </>
-        )}
-        {error && <p role="alert">{error}</p>}
-        <button className="primary" disabled={busy}>
-          {busy ? "Đang lưu…" : original ? "Lưu thay đổi" : "Lưu vào hồ sơ"}
-        </button>
-      </form>
-    </dialog>
   );
 }
 createRoot(document.getElementById("root")).render(<App />);

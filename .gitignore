@@ -14,3 +14,4 @@ dist/
 !sql/record_edits.sql
 !sql/teacher_access.sql
 !sql/summary_counts.sql
+!sql/student_notes.sql
