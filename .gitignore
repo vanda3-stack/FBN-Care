@@ -12,3 +12,5 @@ dist/
 
 !sql/overview.sql
 !sql/record_edits.sql
+!sql/teacher_access.sql
+!sql/summary_counts.sql

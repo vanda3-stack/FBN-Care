@@ -23,8 +23,8 @@ import {
   GraduationCap,
   TrendingUp,
   Flag,
-  BookOpen,
-  MessagesSquare,
+  Eye,
+  LogIn,
   School,
 } from "lucide-react";
 import "./style.css";
@@ -71,7 +71,7 @@ function syncPersonalSession(staff, verified) {
   try {
     const session = storage.getItem(authKey);
     if (!session || JSON.parse(session).user.id !== staff[0].user_id) return;
-    if (verified && remember && !staff.some((a) => a.duty === "Admin")) {
+    if (verified && remember) {
       localStorage.setItem(authKey, session);
       temporary.delete(authKey);
     } else {
@@ -120,6 +120,7 @@ const kinds = [
 const progress = ["Tiến bộ", "Ổn định", "Cần hỗ trợ thêm"];
 const priorities = ["Cao", "Vừa", "Thấp"];
 const allowed = (a, s) =>
+  a.school_editor ||
   a.duty === "Admin" ||
   a.scope === s.room ||
   (a.duty === "Khối trưởng" && a.scope === String(parseInt(s.room)));
@@ -178,7 +179,9 @@ function Overview({ children }) {
       if (!db) throw Error();
       const { data, error } = await db
         .from("care_overview")
-        .select("students,classes,lower_students,upper_students")
+        .select(
+          "students,classes,lower_students,upper_students,lower_rooms,upper_rooms,lower_notes,upper_notes,notes",
+        )
         .single();
       if (error || !data) throw Error();
       show(data);
@@ -190,6 +193,15 @@ function Overview({ children }) {
   }
   effect(() => {
     refresh();
+    const onFocus = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    const timer = setInterval(onFocus, 60000);
+    document.addEventListener("visibilitychange", onFocus);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onFocus);
+    };
   }, []);
   const school = [
     ["THCS", totals?.lower_students, School],
@@ -207,7 +219,7 @@ function Overview({ children }) {
         <div className="line">
           <Brand />
           <button className="primary" onClick={() => setInternal(true)}>
-            <ShieldCheck /> Mở danh sách học sinh
+            <LogIn /> Đăng nhập
           </button>
         </div>
       </div>
@@ -265,36 +277,61 @@ function Overview({ children }) {
         </section>
         <div className="workgrid">
           <section className="panel">
-            <h2>Đồng hành cùng học sinh</h2>
-            {[
-              [
-                BookOpen,
-                "Học tập và rèn luyện",
-                "Ghi lại hành vi quan sát được, ngày ghi nhận và mục tiêu cụ thể.",
-              ],
-              [
-                MessagesSquare,
-                "Phối hợp với gia đình",
-                "Lưu nội dung trao đổi, biện pháp đã thống nhất và người phụ trách.",
-              ],
-              [
-                TrendingUp,
-                "Đánh giá tiến bộ",
-                "Đối chiếu với mục tiêu ban đầu và chọn bước hỗ trợ tiếp theo.",
-              ],
-            ].map(([Icon, title, body]) => (
-              <div className="step" key={title}>
-                <i>
-                  <Icon size={21} />
-                </i>
-                <div>
-                  <b>{title}</b>
-                  <p>{body}</p>
-                </div>
+            <div className="line">
+              <h2>Thống kê theo cấp học</h2>
+              <span className="viewer">
+                <Eye size={16} /> Chỉ xem
+              </span>
+            </div>
+            <table className="report">
+              <thead>
+                <tr>
+                  <th scope="col">Cấp học</th>
+                  <th scope="col">Số lớp</th>
+                  <th scope="col">Học sinh</th>
+                  <th scope="col">Ghi nhận</th>
+                </tr>
+              </thead>
+              <tbody>
+                {school.map(([name, n, Icon], i) => (
+                  <tr key={name}>
+                    <th scope="row">
+                      <span>
+                        <Icon size={18} />
+                        {name}
+                      </span>
+                    </th>
+                    <td>
+                      {(i ? totals?.upper_rooms : totals?.lower_rooms) ?? "—"}
+                    </td>
+                    <td>{n ?? "—"}</td>
+                    <td>
+                      {(i ? totals?.upper_notes : totals?.lower_notes) ?? "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th scope="row">Tổng</th>
+                  <td>{totals?.classes ?? "—"}</td>
+                  <td>{totals?.students ?? "—"}</td>
+                  <td>{totals?.notes ?? "—"}</td>
+                </tr>
+              </tfoot>
+            </table>
+            <div className="teacher-access">
+              <ShieldCheck size={23} />
+              <div>
+                <b>Hồ sơ học sinh</b>
+                <p>
+                  Giáo viên đăng nhập để xem từng hồ sơ, thêm ghi nhận và cập
+                  nhật dữ liệu toàn trường.
+                </p>
               </div>
-            ))}
-            <button onClick={() => setInternal(true)}>
-              Quản lý học sinh <ArrowRight />
+            </div>
+            <button className="primary" onClick={() => setInternal(true)}>
+              Mở danh sách học sinh <ArrowRight />
             </button>
           </section>
           <section className="panel">
@@ -328,12 +365,9 @@ function Overview({ children }) {
               </div>
             </div>
             <small>
-              Để đặt lịch hoặc ghi nhận cho từng học sinh, hãy mở danh sách học
-              sinh.
+              Đây là ngày dự kiến. Để lưu lịch hẹn, hãy chọn học sinh sau khi
+              đăng nhập.
             </small>
-            <button className="primary" onClick={() => setInternal(true)}>
-              Mở danh sách học sinh <ArrowRight />
-            </button>
           </section>
         </div>
       </main>
@@ -341,7 +375,7 @@ function Overview({ children }) {
         <dialog
           ref={modal}
           onClose={() => setInternal(false)}
-          aria-label="Xác nhận giáo viên"
+          aria-label="Đăng nhập FBN Care"
         >
           <button
             className="close-internal"
@@ -391,6 +425,8 @@ function App() {
         password,
       });
       if (error) err("Không đăng nhập được. Kiểm tra tài khoản và kết nối.");
+    } catch {
+      err("Không kết nối được dịch vụ đăng nhập. Vui lòng thử lại.");
     } finally {
       wait(false);
     }
@@ -422,13 +458,10 @@ function App() {
     <Overview>
       <form className="login" onSubmit={login}>
         <ShieldCheck className="green" size={36} />
-        <h2>Xác nhận giáo viên</h2>
-        <p>
-          Đăng nhập bằng tài khoản của trường. Trên máy cá nhân đã được duyệt,
-          lần sau thầy cô sẽ vào thẳng danh sách học sinh.
-        </p>
+        <h2>Đăng nhập FBN Care</h2>
+        <p>Dùng email FE và mật khẩu FBN Care do quản trị viên cấp.</p>
         <label>
-          Tên đăng nhập hoặc email
+          Email FE hoặc tên quản trị
           <input
             required
             name="email"
@@ -436,8 +469,9 @@ function App() {
             autoComplete="username"
             autoCapitalize="none"
             spellCheck={false}
-            placeholder="Tên trước @fe.edu.vn hoặc email đầy đủ"
+            placeholder="Mail FE"
           />
+          <small>Ví dụ ten@fe.edu.vn</small>
         </label>
         <label>
           Mật khẩu
@@ -445,6 +479,7 @@ function App() {
             required
             name="password"
             type="password"
+            placeholder="Mật khẩu FBN Care"
             autoComplete="current-password"
           />
         </label>
@@ -455,12 +490,16 @@ function App() {
             defaultChecked
             name="personal"
           />
-          Ghi nhớ trên máy cá nhân của giáo viên
+          Ghi nhớ trên máy cá nhân
         </label>
+        <small>
+          Sau khi thiết bị được duyệt, thầy cô có thể mở lại danh sách mà không
+          cần nhập mật khẩu khi phiên còn hiệu lực.
+        </small>
         {!db && <p role="alert">Chưa có cấu hình Supabase hợp lệ.</p>}
         {error && <p role="alert">{error}</p>}
         <button className="primary" disabled={!db || busy}>
-          Đăng nhập <ArrowRight />
+          {busy ? "Đang đăng nhập…" : "Đăng nhập"} <ArrowRight />
         </button>
       </form>
     </Overview>
@@ -531,8 +570,8 @@ function ClassOverview({ staff, device, load, loading, view }) {
         </h3>
         <p>
           {staff.some((a) => a.duty === "Admin")
-            ? "Đăng nhập quản trị thành công. Gửi mã trình duyệt bên dưới trong cuộc trò chuyện thiết lập FBN Care để xác nhận máy quản trị lần đầu."
-            : "Thầy cô đã đăng nhập. Gửi mã bên dưới cho quản trị viên qua kênh nội bộ để xem hồ sơ học sinh toàn trường."}
+            ? "Cần xác nhận máy quản trị lần đầu. Đối chiếu mã máy bên dưới với chủ dự án FBN Care qua kênh riêng."
+            : "Thầy cô đã đăng nhập. Gửi mã máy cho quản trị viên qua kênh riêng để được duyệt một lần trên trình duyệt này."}
         </p>
         <div className="line">
           <strong style={{ fontSize: 21, letterSpacing: 2, userSelect: "all" }}>
@@ -993,7 +1032,8 @@ function Dashboard({ exit }) {
             <section className="panel roster">
               {manager && (
                 <small style={{ marginBottom: 12 }}>
-                  Chọn học sinh để sửa hồ sơ hoặc thêm ghi nhận theo phân công.
+                  Chọn học sinh để sửa hồ sơ hoặc thêm ghi nhận. Dữ liệu được
+                  lưu chung cho toàn trường.
                 </small>
               )}
               <div className="line">
@@ -1287,7 +1327,10 @@ function Entry({ student, roles, insert, close, original }) {
     [busy, W] = state(false),
     [error, E] = state("");
   const chosen = roles.find((r) => r.id === role),
-    gv = (original?.duty || chosen.duty) === "GVBM",
+    gv =
+      !chosen.school_editor &&
+      !roles.some((a) => a.school_editor || a.duty === "Admin") &&
+      (original?.duty || chosen.duty) === "GVBM",
     ph = kind === "Trao đổi PH";
   async function submit(e) {
     e.preventDefault();
@@ -1445,7 +1488,8 @@ function Entry({ student, roles, insert, close, original }) {
                     >
                       {roles.map((a) => (
                         <option key={a.id} value={a.id}>
-                          {a.duty} · {a.scope}
+                          {a.duty}
+                          {a.scope === "*" ? "" : " · " + a.scope}
                         </option>
                       ))}
                     </select>

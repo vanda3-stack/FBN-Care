@@ -782,3 +782,92 @@ nav {
   overflow-wrap: anywhere;
   min-width: 0;
 }
+
+.viewer,
+.report th span,
+.user-counts,
+.teacher-access {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.viewer,
+.user-counts span {
+  background: #e6f3ee;
+  color: #145f51;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 11px;
+  border-radius: 18px;
+}
+.report {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 22px 0;
+}
+.report td,
+.report th {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  padding: 14px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.report thead th {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  background: #f6f8fb;
+}
+.report th:first-child {
+  text-align: left;
+}
+.report tbody tr:first-child svg,
+.teacher-access svg {
+  color: var(--sage);
+}
+.report tbody tr:nth-child(2) svg {
+  color: #ed701e;
+}
+.report tfoot {
+  background: #eff7f4;
+  color: #155849;
+  font-weight: bold;
+}
+.teacher-access {
+  align-items: flex-start;
+  gap: 12px;
+}
+.teacher-access p {
+  font-size: 14px;
+  margin: 4px 0;
+}
+.overview .login small {
+  line-height: 1.5;
+}
+.user-counts {
+  flex-wrap: wrap;
+  margin: 16px 0;
+}
+.user-counts span:last-child {
+  color: var(--muted);
+  background: #f1f4f7;
+}
+.overview .workgrid .panel {
+  min-width: 0;
+}
+@media (max-width: 660px) {
+  .report th,
+  .report td {
+    padding: 12px 4px;
+    font-size: 13px;
+  }
+  .report thead th {
+    font-size: 12px;
+  }
+  .report svg {
+    display: none;
+  }
+  .overview .workgrid h2 {
+    font-size: 19px;
+  }
+}

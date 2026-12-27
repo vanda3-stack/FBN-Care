@@ -25,7 +25,19 @@ export default function Accounts({ db }) {
       if (task !== "list") {
         const { error } = await db.rpc("care_accounts", { task, payload });
         if (error) throw error;
-        set("Đã cập nhật tài khoản.");
+        set(
+          {
+            create: "Đã thêm tài khoản giáo viên.",
+            save: "Đã lưu thay đổi.",
+            delete: "Đã xóa tài khoản. Lịch sử ghi nhận được giữ nguyên.",
+            approve: "Đã duyệt máy.",
+            revoke: "Đã thu hồi quyền của máy.",
+          }[task],
+        );
+        if (task === "create") {
+          search("");
+          filter(false);
+        }
         open(null);
       }
       const { data, error } = await db.rpc("care_accounts", { task: "list" });
@@ -87,6 +99,17 @@ export default function Accounts({ db }) {
           </button>
         </div>
       </div>
+      <div className="user-counts">
+        <span>{people.filter((a) => a.active).length} đang hoạt động</span>
+        <span>
+          {
+            people.filter((a) => a.active && a.devices.some((d) => d.approved))
+              .length
+          }{" "}
+          đã có máy được duyệt
+        </span>
+        <span>{people.filter((a) => !a.active).length} đã khóa</span>
+      </div>
       <div className="filters">
         <input
           type="search"
@@ -104,8 +127,8 @@ export default function Accounts({ db }) {
         </button>
       </div>
       <p className="hint">
-        Trước khi duyệt, đối chiếu mã trình duyệt với chính giáo viên qua kênh
-        nội bộ. Không duyệt trên máy dùng chung.
+        Giáo viên được duyệt có thể thêm, sửa, xóa và khôi phục dữ liệu toàn
+        trường. Đối chiếu mã máy trực tiếp với giáo viên trước khi duyệt.
       </p>
       {note && <p role="status">{note}</p>}
       {!edit && problem && <p role="alert">{problem}</p>}
@@ -211,7 +234,7 @@ export default function Accounts({ db }) {
               run(id ? "save" : "create", {
                 id,
                 name,
-                email,
+                email: email.trim().toLowerCase(),
                 roles,
                 active,
                 password: e.currentTarget.elements.password.value,
@@ -233,11 +256,13 @@ export default function Accounts({ db }) {
               />
             </label>
             <label>
-              Email FPT
+              Email FE
               <input
                 required
                 type="email"
                 placeholder="ten@fe.edu.vn"
+                pattern="[a-zA-Z0-9._+\-]+@[fF][eE][.][eE][dD][uU][.][vV][nN]"
+                title="Dùng địa chỉ email @fe.edu.vn"
                 value={edit.email}
                 onChange={(e) => open({ ...edit, email: e.target.value })}
               />
@@ -252,6 +277,10 @@ export default function Accounts({ db }) {
                 required={!edit.id}
               />
             </label>
+            <small>
+              Phân công dùng để ghi tên và vai trò khi nhận xét. Quyền chỉnh sửa
+              áp dụng cho toàn trường.
+            </small>
             {edit.roles.map((r, i) => (
               <div key={i} className="actions">
                 <label>
@@ -270,6 +299,16 @@ export default function Accounts({ db }) {
                   <input
                     required
                     placeholder={r.duty === "Khối trưởng" ? "9" : "9A3"}
+                    pattern={
+                      r.duty === "Khối trưởng"
+                        ? "([6-9]|1[012])"
+                        : "([6-9]|1[012])[A-Z]+[0-9]+"
+                    }
+                    title={
+                      r.duty === "Khối trưởng"
+                        ? "Nhập khối từ 6 đến 12"
+                        : "Nhập tên lớp, ví dụ 9A3"
+                    }
                     value={r.scope}
                     onChange={(e) =>
                       change(i, { scope: e.target.value.toUpperCase() })
